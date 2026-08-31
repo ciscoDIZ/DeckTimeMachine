@@ -1,0 +1,100 @@
+# Roadmap
+
+## Where the project is
+
+Skeleton only. The solution and the `MagicDiff` class library exist; there is no application
+code yet.
+
+## Step 0 — capture real logs (blocking)
+
+Nothing else can start until there are real `Player.log` files with **Detailed Logs** enabled
+and several deck saves in them. Arena does not run natively on Linux, so these have to come
+from a Windows install (dual boot) or from Arena under Wine/Proton.
+
+Without fixtures there is no way to write the parser, and no way to test it. Trim them by hand
+to the smallest fragments that still reproduce the real structure, and commit those under
+`tests/MagicDiff.Tests/Fixtures/`. Full logs stay out of the repository — they are large and
+carry account identifiers.
+
+## v1 — capture, list, diff
+
+The minimum that is actually a product. Without the diff there is no product at all.
+
+- [ ] Locate the log (`ILogLocator`, per-platform probing + manual override in configuration)
+- [ ] Read the log (`ILogSource`, `FileShare.ReadWrite`, watcher with polling fallback)
+- [ ] Extract deck update entries and parse them into a deck model
+- [ ] Write deterministic plain-text snapshots, one file per deck
+- [ ] Commit each save, with a message generated from the diff
+- [ ] List the versions of a deck
+- [ ] Show the diff between two versions — the primary way back, since applying a couple of
+      changes by hand keeps the same deck and one continuous history
+- [ ] Copy an old version to the clipboard in Arena's import format — the blunt rollback, for
+      when a deck has drifted too far to patch by hand
+- [ ] CLI covering all of the above
+
+Explicitly **not** in v1: mana curve sorting (needs Scryfall), any GUI, any card metadata,
+match results.
+
+## v2 — did the change actually work?
+
+The same log records match results. Attributing matches to deck versions answers the question
+Arena cannot: not just what you changed, but whether it helped.
+
+- [ ] Parse match results from the log
+- [ ] Attribute each match to the version that was live when it was played
+- [ ] Win rate for the deck as a whole, and per version
+
+**Attribution comes free from git.** A match played at 21:40 belongs to whatever version was
+current at 21:40 — that is, the last commit before that timestamp. The history already orders
+time; no cross-references need to be stored.
+
+### Presentation rules
+
+These are product decisions, not implementation details. Getting them wrong makes the feature
+actively harmful — a user who cuts a good card because of noise is worse off than one who never
+saw a number.
+
+- **Always show the raw win–loss record next to the percentage.** `7–5` is honest about its
+  size in a way `58%` is not.
+- **Always show a confidence interval** (Wilson score — the standard for small-sample
+  proportions, a few lines of code, no dependency). The interval is what lets a user compare two
+  versions and correctly conclude *"these are indistinguishable"* when the ranges overlap.
+- **Never rank versions by win rate, and never label one "best".** That is where noise
+  disguises itself as a conclusion.
+- **The deck-wide percentage is an anchor, not a baseline.** It *contains* every version, so a
+  version is partly being compared against itself. Label it accordingly.
+- **Say what a win rate actually measures.** Rank, the week's metagame and play skill are all in
+  that number alongside the cards. A version played a month ago faced a different field.
+
+## Later
+
+Roughly in order of expected value, not committed to:
+
+- **Manual checkpoints** — name a version you want to come back to, stored as a git tag.
+- **Avalonia desktop UI** — once the core logic is solid. Never before.
+- **Richer diff presentation** — additions, removals and quantity changes rendered distinctly.
+  Still undecided: a before/after mana curve, which would pull in Scryfall and a local card
+  cache. Worth it only if the diff genuinely reads better with it.
+- **Native AOT** — deferred; trimming across Avalonia and LibGit2Sharp is a fight with little
+  payoff.
+
+## Open questions
+
+To be settled against a real client, not by reasoning — they belong with Step 0.
+
+- **Does importing produce a new `deck_id`?** Arena's import creates a new deck rather than
+  overwriting. If the id differs, a clipboard revert forks the history and Deck Time Machine
+  will track the result as a separate deck. Current position: let it fork, and document it.
+  Stitching histories back together by name or list similarity is guesswork, and guessing wrong
+  corrupts the exact thing the user came here to protect.
+- **Can a match be attributed to a specific deck in the log?** Very likely — 17Lands does deck
+  and match correlation — but unverified. The whole of v2 rests on it.
+- **How many games before a percentage is worth showing at all?** Even with the interval
+  displayed, there is probably a floor below which the number is just noise with decoration.
+
+## Known hard limits
+
+- **No writing back into Arena.** No external program can push a decklist into the client, and
+  automating the client is out of bounds for this project. The clipboard path is the ceiling.
+- **The log format is not stable.** It will break on some future Arena patch. The design
+  assumption is that it breaks, not that it might.

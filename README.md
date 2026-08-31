@@ -1,0 +1,114 @@
+# Deck Time Machine
+
+Version control for your MTG Arena decks, while you are still building them.
+
+> **Status: pre-alpha.** The project skeleton exists; the core is not implemented yet.
+> There is nothing to install. See [docs/roadmap.md](docs/roadmap.md) for what v1 will do.
+
+## The problem
+
+MTG Arena's deck builder has no undo across sessions. You tune a deck over a week — swap a
+creature, cut a land, try a different sideboard — and there is no way to see what it looked
+like on Tuesday, or to get back to it. The deck you liked three iterations ago is gone.
+
+Arena keeps no history. So Deck Time Machine keeps it for you.
+
+## How it works
+
+Arena writes a local debug log (`Player.log`). Every time you *save* a deck in the deck
+builder, the client logs the full decklist. Deck Time Machine watches that file, and on each
+save it writes the deck out as a plain-text snapshot and commits it to a local git repository.
+
+```
+save in Arena  ->  Player.log line  ->  snapshot file  ->  git commit
+```
+
+That gives you, for free and without inventing anything:
+
+- a full, dated history of every deck you have edited,
+- a real diff between any two points in time (`+2 Lightning Bolt`, `-1 Counterspell`),
+- storage that is just text files in a git repo you own, readable without this tool.
+
+Snapshots look like this — one file per deck, sorted alphabetically so the diffs stay clean:
+
+```
+Name: Boros Aggro
+Format: Standard
+
+4 Lightning Bolt (STA) 123
+2 Monastery Swiftspear (MH3) 148
+...
+```
+
+## Going back
+
+Deck Time Machine cannot write a decklist into Arena. Nothing outside the client can: there is
+no external write path, and faking input into the game is off the table (see
+[Legal](#legal-and-fair-use)). That is a limit of the platform, not a missing feature here.
+
+So there are two ways back, and the blunter one is not the better one:
+
+**Apply the diff by hand.** Deck Time Machine tells you exactly what changed — *you cut 2
+Lightning Bolt and added 1 Counterspell* — and you make those two changes in the deck builder.
+It is a few clicks, it keeps the same deck, and your history stays a single continuous line.
+This is the intended path, and in practice it is what you want: deckbuilding regret is almost
+always about a couple of specific cards, not about restoring a whole 75.
+
+**Revert to the clipboard.** For a wholesale rollback, Deck Time Machine puts the old list on
+your clipboard in Arena's import format and you press Import in the client. It is one button —
+but Arena's import creates a *new* deck rather than overwriting the current one, so this forks
+your history: the imported deck starts its own timeline.
+
+Use the diff when you can. Use the clipboard when the deck has drifted too far to patch by hand.
+
+## Planned: which version was actually good
+
+The same log records match results. Attributing each match to the deck version that was live
+when it was played turns the history into something Arena itself cannot give you — not just
+*what* you changed, but whether it worked.
+
+This is planned, not built. Win rates will be shown for the deck as a whole and for each
+version, always with the raw win–loss record and a confidence interval alongside the
+percentage:
+
+```
+Boros Aggro                31–24   56%  ├────────┤ 43–69%
+  v4 (current)             7–6     54%  ├──────────────┤ 29–77%
+  v3                       9–6     60%  ├─────────────┤  36–80%
+```
+
+The interval is the point. Twenty games cannot tell a 60% deck from a 40% one, and a bare
+percentage hides that; a percentage with its margin shows you, at a glance, when two versions
+are indistinguishable. A win rate also measures your rank, the week's metagame and how well you
+played — not only the cards you changed. See [docs/roadmap.md](docs/roadmap.md).
+
+## Requirements
+
+- MTG Arena, with **Detailed Logs (Plugin Support)** enabled
+  (Options -> Account -> Detailed Logs). It is off by default, and without it the log does
+  not contain full decklists.
+- .NET 10 runtime, on Linux, Windows or macOS.
+
+No git installation is required — versioning is done in-process through libgit2.
+
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md) — how the code is laid out and why it is that way.
+- [docs/player-log.md](docs/player-log.md) — everything known about Arena's log format, and how
+  this project reads it.
+- [docs/roadmap.md](docs/roadmap.md) — scope of v1 and what comes after.
+
+## Legal and fair use
+
+Deck Time Machine only reads a log file that the game already writes to your own disk, and only
+when you have turned that logging on yourself. It never modifies the game client, never injects
+into it, never automates play, and never talks to Wizards' servers. This is the same approach
+used by long-standing third-party tools such as 17Lands and Untapped.gg.
+
+Deck Time Machine is an unofficial, fan-made tool. It is not produced by, endorsed by, or
+affiliated with Wizards of the Coast. *Magic: The Gathering* and *MTG Arena* are trademarks of
+Wizards of the Coast LLC.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

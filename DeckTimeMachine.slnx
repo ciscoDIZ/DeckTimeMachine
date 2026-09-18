@@ -2,5 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/MagicDiff/MagicDiff.csproj" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/MagicDiff.Tests/MagicDiff.Tests.csproj" />
+  </Folder>
 </Solution>

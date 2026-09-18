@@ -2,19 +2,19 @@
 
 ## Where the project is
 
-Skeleton only. The solution and the `MagicDiff` class library exist; there is no application
-code yet.
+Step 0 is done: real log fragments are captured and kept as test fixtures. Implementation of
+the core is just starting; there is no application yet.
 
-## Step 0 — capture real logs (blocking)
+## Step 0 — capture real logs (done)
 
-Nothing else can start until there are real `Player.log` files with **Detailed Logs** enabled
-and several deck saves in them. Arena does not run natively on Linux, so these have to come
-from a Windows install (dual boot) or from Arena under Wine/Proton.
+Captured on 2026-09-07 from Arena under Steam/Proton on Linux, with **Detailed Logs** enabled
+and a deck save in the session. The fragments live in `tests/MagicDiff.Tests/Fixtures/`; their
+provenance, and exactly how they were trimmed, are in that directory's README.
 
-Without fixtures there is no way to write the parser, and no way to test it. Trim them by hand
-to the smallest fragments that still reproduce the real structure, and commit those under
-`tests/MagicDiff.Tests/Fixtures/`. Full logs stay out of the repository — they are large and
-carry account identifiers.
+This was blocking for a reason: without fixtures there is no way to write the parser, and no
+way to test it. Further fixtures follow the same rules — real bytes only, trimmed by hand, by
+deletion only, to the smallest fragment that still reproduces the real structure. Full logs
+stay out of the repository — they are large and carry account identifiers.
 
 ## v1 — capture, list, diff
 
@@ -80,7 +80,8 @@ Roughly in order of expected value, not committed to:
 
 ## Open questions
 
-To be settled against a real client, not by reasoning — they belong with Step 0.
+To be settled against a real client, not by reasoning — each answer should come with a fixture
+that shows it.
 
 - **Does importing produce a new `deck_id`?** Arena's import creates a new deck rather than
   overwriting. If the id differs, a clipboard revert forks the history and Deck Time Machine

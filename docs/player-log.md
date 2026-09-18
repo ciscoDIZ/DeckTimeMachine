@@ -3,6 +3,11 @@
 Notes on where deck data comes from, gathered while building this tool. If you are writing your
 own Arena parser, this is most of what you need to know up front.
 
+Everything below marked *observed* was verified against a real `Player.log` from client build
+`6000.3.14f1`, September 2026. Everything marked *unverified* comes from third-party parsers and
+has **not** been reproduced here yet. The distinction matters: public documentation of this
+format is consistently a few client versions behind.
+
 ## There is no API
 
 Wizards of the Coast publishes no public API for decklists — no REST endpoint, no GraphQL, no
@@ -10,6 +15,10 @@ SDK, and Gatherer offers no programmatic access either. Do not spend time lookin
 
 Every third-party Arena tool that exists reads the client's local log file. That is the whole
 ecosystem's approach, and it is the approach here.
+
+The one endpoint that ever exposed the player's *collection*, `GetPlayerCardsV3`, was removed in
+August 2021 and never replaced. Every tracker broke at once. Treat that as the baseline
+expectation for this integration path, not as an anomaly.
 
 ## The log file
 
@@ -25,6 +34,10 @@ by current clients.)
 On Linux there is no canonical path: it depends entirely on how the user installed the game.
 Probe the known locations, then always offer a manual path setting as a fallback.
 
+The log is rotated per session: on launch, the previous `Player.log` becomes `Player-prev.log`
+and a new one starts. Only one generation is kept, so a restart destroys the session before
+last. Anything the tool needs must be captured while the file is live.
+
 ## Detailed Logs must be on
 
 Arena writes full decklists only when **Detailed Logs (Plugin Support)** is enabled, in
@@ -32,27 +45,248 @@ Options -> Account. It is **off by default**. Without it the log still exists, b
 payloads are not there.
 
 This setting is the reason passive log reading is a legitimate integration path rather than a
-workaround: the client ships an explicit toggle for third-party tooling.
+workaround: the client ships an explicit toggle for third-party tooling, and "plugin support" is
+its own name for it. There is no other sanctioned channel.
 
-## Format
+## Shape of the file
 
-The log interleaves plain Unity output with JSON from the GRE (the game engine protocol),
-delimited by `[UnityCrossThreadLogger]` headers. A single logical entry is a header line
-followed by a JSON body that may span many lines.
+*Observed.* A launch-and-idle session produced 2 MB across **162 lines**. Three lines accounted
+for almost all of it — 1 MB, 504 KB and 428 KB. This is not a line-oriented log, and
+line-oriented tooling is useless against it: budget for single lines in the megabytes, and never
+read the file into memory whole.
 
-The standard way to parse it:
+Entries come in two forms, both introduced by a `[UnityCrossThreadLogger]` marker.
 
-1. Scan for a `[UnityCrossThreadLogger]` header and read the event name from it.
-2. Accumulate the following lines and extract the JSON body by **counting brace depth**, while
-   respecting string literals so that a `{` inside a card name does not corrupt the count.
-3. A new header closes the previous entry, whether or not its JSON ever balanced.
+A **request** carries its JSON inline on the header line:
 
-The event of interest is the deck update event, emitted **on each save** in the deck builder —
-not on every keystroke. It carries the complete deck: mainboard and sideboard, as card IDs with
-quantities. One save maps naturally to one commit.
+```
+[UnityCrossThreadLogger]==> GetFormats {"id":"d23e035d-...","request":...}
+```
 
-Card IDs are Arena's own numeric identifiers. Resolving them to names requires either the
-client's local card database or an external source such as Scryfall.
+A **response** does not. The header line carries only the name and correlation id, and the JSON
+body is on the **following line**:
+
+```
+[UnityCrossThreadLogger]9/7/2026 8:58:10 AM
+<== GraphGetGraphState(97d68008-58bf-4141-b104-3fcc974ec84e)
+{"NodeStates":{...}}
+```
+
+That split is the detail that most often trips up a first parser: reading the `<==` line and
+looking for a payload on it finds nothing. `==>` is client-to-server, `<==` is server-to-client,
+and the UUID pairs them.
+
+In the observed sample every JSON body sat on exactly one line. Older parsers accumulate lines
+and count brace depth (respecting string literals, so a `{` in a card name cannot corrupt the
+count); that is still the defensive choice, and a new header should close the previous entry
+whether or not its JSON ever balanced.
+
+### Endpoint names have lost their dots
+
+*Observed.* Current clients log `DeckGetAllPreconDecksV3`. Every reference parser and every
+write-up online spells it `Deck.GetAllPreconDecksV3`. The separator was dropped at some point
+before September 2026.
+
+Match endpoint names loosely — normalise away the dot — or the parser will silently match
+nothing against a log that is working perfectly.
+
+The ten endpoints seen in a launch-and-idle session: `StartHook`, `GraphGetGraphState`,
+`GetFormats`, `DeckGetAllPreconDecksV3`, `EventGetActiveMatches`, `EventGetCoursesV2`,
+`QuestGetQuests`, `PeriodicRewardsGetStatus`, `RankGetCombinedRankInfo`,
+`RankGetSeasonAndRankDetails`. Editing and saving a deck adds `DeckUpsertDeckV3`; playing
+produces more still. This is not a complete catalogue, and no complete catalogue exists.
+
+## `StartHook` — every deck, at login
+
+*Observed.* This is the entry that matters. It is emitted once, during login, and its response
+body contains the player's entire deck library. In the sample it was 428 KB and held 171 decks.
+
+Two sibling keys, with **different shapes**:
+
+- **`Decks`** — an *object*, keyed by `DeckId`.
+- **`DeckSummaries`** — an *array* of summary objects, each carrying its own `DeckId`.
+
+Join them by `DeckId`. Do not pair them by position: the orderings differ, and a positional join
+silently attaches one deck's cards to another deck's name. Both held 171 entries and every
+summary id resolved.
+
+A deck, from `Decks[deckId]`:
+
+```json
+{
+  "MainDeck":    [{ "cardId": 72308, "quantity": 4 }],
+  "Sideboard":   [],
+  "CommandZone": [],
+  "Companions":  [],
+  "CardSkins":   [{ "GrpId": 69505, "CCV": "SG" }]
+}
+```
+
+All five keys are present even when empty. `CardSkins` records the alternate art the player has
+applied — cosmetic, but it is deck state, and no plain-text decklist format can carry it.
+
+A summary, from `DeckSummaries[]`:
+
+```json
+{
+  "DeckId": "a5c5a4d8-b076-4d68-a4fb-bdb526dc4b50",
+  "Name": "Jace Supermano",
+  "Attributes": [
+    { "name": "Format",      "value": "Historic" },
+    { "name": "Version",     "value": "11" },
+    { "name": "TileID",      "value": "69505" },
+    { "name": "LastPlayed",  "value": "\"2026-09-07T00:45:55.7664531+01:00\"" },
+    { "name": "LastUpdated", "value": "\"2026-09-04T20:21:10.6453333+01:00\"" },
+    { "name": "IsFavorite",  "value": "false" }
+  ],
+  "Description": "",
+  "DeckTileId": 69505,
+  "DeckArtId": 0,
+  "PreferredCosmetics": { "Avatar": "", "Sleeve": "", "Pet": "", "Title": "", "Emotes": [] }
+}
+```
+
+`Attributes` is a list of name/value pairs, not an object, and every value is a string. The
+timestamps arrive **double-quoted inside the string** — the raw value is `"2026-09-04T..."`,
+quotes included — so they need unwrapping before parsing.
+
+### Summaries are not uniform
+
+The single most dangerous assumption in this payload. **Arena omits empty fields rather than
+sending them as `null`**, so entries in the same array have different key sets. One sample of
+171 decks contained five distinct shapes:
+
+| Decks | Keys |
+| --- | --- |
+| 57 | `Attributes` `DeckArtId` `DeckId` `DeckTileId` `Name` `PreferredCosmetics` |
+| 56 | the above + `IsNetDeck` `NetDeckFolderId` `Description` |
+| 37 | the above + `IsNetDeck` `NetDeckFolderId` |
+| 13 | the base six + `Description` |
+| 8 | the base six + `IsCompanionValid` |
+
+Reading the first element and treating its shape as the schema produces a parser that works
+until it meets a deck of another shape — an intermittent failure that depends on which decks the
+user happens to own. Treat every field as optional.
+
+`IsNetDeck` is worth a specific warning. It marks decks **distributed by Wizards** — precons and
+curated lists, grouped into folders by `NetDeckFolderId` — and in the sample it was `true` on
+exactly the 93 precons and absent everywhere else. It does **not** mean "imported": a deck
+brought in through Arena's clipboard import is an ordinary player deck and carries no flag at
+all. Clipboard imports are not detectable from the log.
+
+A few more things worth knowing:
+
+- **`Version` is not an edit counter.** It reads `11` for every single player deck in the
+  sample. It is a schema version. The field that actually tracks change is `LastUpdated`.
+- **Precon decks are mixed in with the player's own**, and there were more of them: 93 precons
+  to 78 real decks. They are trivially separable — a precon has only the `Format` attribute,
+  with no `LastUpdated`, `Version`, `TileID` or `IsFavorite`, and its `Name` is an untranslated
+  localisation key such as `?=?Loc/Decks/Precon/FNM_Brawl_Kaza`. **Filter on the presence of
+  `LastUpdated`.** `IsNetDeck == true` selects the same 93 by an independent route, which makes
+  it a useful cross-check. (`DeckGetAllPreconDecksV3` separately returns the whole catalogue —
+  702 decks in the sample; the 93 in `StartHook` are the ones this account has been granted.)
+- **`LastPlayed` can be `0001-01-01T00:00:00`.** That is `DateTime.MinValue`, and it means the
+  deck has never been played — a genuinely useful signal for telling a deck under construction
+  from one in use. It is also a trap: parsed naively it reads as a real date in year 1, so an
+  oldest-first sort puts every never-played deck at the top, and a newest-first one sinks them
+  to the bottom as if long abandoned. Treat it as "never", not as a date.
+- **There is no history in it.** `LastUpdated` is a single instant: when, but not what, and
+  nothing about what came before. That absence is the entire reason this project exists.
+
+`StartHook` also carries `InventoryInfo` (gold, gems, wildcards, vault progress),
+`CardMetadataInfo`, `DeckLimit` (100 in the sample), `TokenDefinitions` and a dozen other
+fields that are not relevant here.
+
+## Deck saves — `DeckUpsertDeckV3`
+
+*Observed.* Saving an edited deck in the deck builder emits one request carrying the **entire
+deck**, not a delta. This is the event the whole project is built on, and it behaves exactly as
+needed: one save, one self-contained payload, no state to reconstruct.
+
+```
+[UnityCrossThreadLogger]==> DeckUpsertDeckV3 {"id":"47744aa2-...","request":"{\"Summary\":{...}}"}
+[UnityCrossThreadLogger]9/7/2026 10:39:50 AM
+<== DeckUpsertDeckV3(47744aa2-...)
+{"DeckId":"b0c3a886-...","Name":"Jeskai Stella-Copy","Attributes":[...]}
+```
+
+Note the name: `DeckUpsertDeckV3`, no dot, as with every other endpoint on current clients.
+Reference parsers all spell it `Deck.UpsertDeckV3`.
+
+### The payload is double-encoded
+
+`request` is **a string containing JSON**, not an object. It has to be deserialised twice:
+
+```
+entry.request            ->  "{\"Summary\":{...},\"Deck\":{...},\"ActionType\":\"Updated\"}"
+JSON.parse(that string)  ->  { Summary, Deck, ActionType }
+```
+
+A parser that deserialises once gets a string back. If it is typed loosely it will not throw —
+it will simply never see a deck, and deck history will be silently empty. This is the single
+easiest thing to get wrong here, which is why `deck-upsert-v3.log` exists as a fixture.
+
+The inner object has three keys:
+
+- **`Deck`** — `MainDeck`, `Sideboard`, `CommandZone`, `Companions`, `CardSkins`, the same shape
+  `StartHook` uses.
+- **`Summary`** — the deck's metadata, with `LastUpdated` already set to the instant of the save.
+  It carries **more fields than the `StartHook` summary**: `Mana`, `IsCompanionValid`,
+  `IsNetDeck`, `NetDeckFolderId` and `checkInbox`.
+- **`ActionType`** — `"Updated"` in the observed sample. The existence of the field implies other
+  values (a creation, plausibly a deletion); capture it from the start rather than assuming
+  every event is an edit, because a deletion is precisely the case where the history matters.
+
+The response is a compact echo of the summary, useful for confirming the save landed but
+carrying no deck contents.
+
+### What does *not* produce log traffic
+
+*Observed.* Opening the Decks tab emits **nothing** — no `DeckGetDeckListsV3`, no API call at
+all. The client serves the library it cached from `StartHook` at login. Two consequences:
+
+- The library is available at login and then not refreshed, so a tool that starts mid-session
+  has missed it. `Player-prev.log` will not help either; it belongs to the previous session.
+- Any field that appears only in some other deck-list response — mtgatool's types mention
+  `UnownedCards`, `DeckValidationSummaries` and `FormatLegalities` — was not obtainable here.
+  **No collection or ownership data appears anywhere in the log**, which remains the blocker for
+  anything that needs to know which cards the player actually owns.
+
+*Rechecked September 2026, and still true.* `GetPlayerCardsV3` was never replaced, and there is no
+incremental route either — the current log carries no pack-opening or cards-gained events from
+which a collection could be accumulated. What did come back is the *inventory* (gold, gems,
+wildcards, vault progress), inside `StartHook`. So a tool can honestly say "you hold 12 rare
+wildcards"; it cannot say "you are three copies short of this card".
+
+The tools that still export a collection read the memory of the running Arena process, which needs
+administrator or root and a visit to the Collection tab to force the data into memory. That route
+is deliberately not taken here; the reasoning is in
+[architecture.md](architecture.md#no-elevated-privileges-ever).
+
+Navigation itself is logged, as `[UnityCrossThreadLogger]Client.SceneChange` entries naming
+`fromSceneName` and `toSceneName` (`Home`, `DeckListViewer`, `DeckBuilder`, ...). Cheap context
+for knowing what the player is doing, and unrelated to the deck payloads.
+
+## Resolving card IDs
+
+Card IDs are Arena's own numeric identifiers (`72308`), not names. Resolving them needs an
+external source.
+
+*Observed.* Scryfall resolves them one at a time at `/cards/arena/{arena_id}`, returning
+everything needed for a decklist line — `72308` gives `Languish (JMP) 246`. But its bulk
+endpoint `/cards/collection` **rejects `arena_id` identifiers** (`Invalid identifier schema`),
+so there is no batch lookup. Resolving a library of 78 decks one card at a time is not viable.
+
+The workable approach is a local index, built once and refreshed when a set releases:
+
+- **Scryfall bulk data** (`default_cards`), filtered to entries that have an `arena_id`. The
+  canonical source, no third-party dependency.
+- **[mtgatool-metadata](https://github.com/mtgatool/mtgatool-metadata)**, which publishes a
+  prebuilt database. Less work, but a dependency on someone else's uptime and update cadence.
+
+Split cards come back with both halves in the name — `Sea Gate Restoration // Sea Gate, Reborn`
+— and some Arena-only reprints carry set codes such as `EA1` that exist nowhere in paper. Both
+render fine; whether they *re-import* into Arena cleanly is untested.
 
 ## Expect it to break
 
@@ -65,22 +299,33 @@ Design accordingly:
 - Fail soft. An entry you cannot parse is skipped and logged, not fatal.
 - Never assume a field exists. Never assume the shape is the shape you saw last patch.
 - Keep real log fragments as test fixtures, so a format change surfaces as a failing test
-  rather than a silent gap in someone's deck history.
+  rather than a silent gap in someone's deck history. The ones this project keeps, with their
+  provenance, are in [`tests/MagicDiff.Tests/Fixtures/`](../tests/MagicDiff.Tests/Fixtures/).
 
 ## Reference parsers
 
-Worth reading, not necessarily worth depending on:
+Worth reading, not necessarily worth depending on — and **check the licence before copying
+anything**, since this project is MIT:
 
+- **[mtgatool/mtgatool-desktop](https://github.com/mtgatool/mtgatool-desktop)** (TypeScript,
+  **GPL-3.0**) — the most actively maintained tracker as of September 2026. Its
+  `src/background/onLabel/` directory is effectively a catalogue of log labels, one file per
+  event, and is the fastest way to find out what an event is called. Its labels are reliable
+  leads — `DeckUpsertDeckV3` was found this way — but its *types* are not a specification: its
+  `StartHook` interface declares no `Decks` key and a `DeckSummary` shape that the live payload
+  does not match. GPL: read it, do not port it.
 - **[manasight/manasight-parser](https://github.com/manasight/manasight-parser)** (Rust, with
-  WASM bindings) — the most modern and actively maintained as of mid-2026. Its blog post
-  *"Everything We Know About the MTG Arena Log File in 2026"* is the first place to check for
-  current format details.
+  WASM bindings). Its blog post *"Everything We Know About the MTG Arena Log File in 2026"* is a
+  useful orientation, though it already disagrees with the observed payload in places.
 - **[rconroy293/mtga-log-client](https://github.com/rconroy293/mtga-log-client)** (Python) — the
   official 17Lands client.
+- **MTGAHelper** — MIT, so the only one here whose code could actually be reused.
 - **[gathering-gg/parser](https://github.com/gathering-gg/parser)** (Go) — unmaintained since
-  2019, but its `ArenaDeck` / `ArenaDeckCard` types document the structure well, including the
-  two historical deck payload variants.
+  2019, but its `ArenaDeck` / `ArenaDeckCard` types document the older structure well.
 - Older still: `mtgatracker`, `di-wu/mtga`, `kelesi/mtga-utils`.
+
+Tapps Tracker is AGPL-3.0 and macOS/Windows only; mentioned because it documents the
+"Detailed Logs (Plugin Support)" mechanism unusually clearly.
 
 ## Staying on the right side of the line
 

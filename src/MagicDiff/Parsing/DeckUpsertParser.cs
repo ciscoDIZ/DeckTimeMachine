@@ -22,15 +22,19 @@ public class DeckUpsertParser
                     );
                     var result =
                         JsonSerializer.Deserialize<ParseDeckResult>(envelope?.Request ?? string.Empty, options);
-                    decks.Add(new DeckSave(
-                        ActionType: result?.ActionType ?? string.Empty,
-                        Deck: new Model.Deck(
-                            DeckId: result?.Summary.DeckId,
-                            Name: result?.Summary.Name ?? string.Empty,
-                            Format: result?.Summary.Attributes.First(a => a.Name == "Format").Value,
-                            MainDeck: result?.Deck.MainDeck ?? new ArraySegment<DeckCard>(),
-                            Sideboard: result?.Deck.Sideboard ?? new ArraySegment<DeckCard>()))
-                    );
+                    if (result?.Summary is { DeckId: not null, Name: not null })
+                    {
+                        decks.Add(new DeckSave(
+                            ActionType: result?.ActionType ?? string.Empty,
+                            Deck: new Model.Deck(
+                                DeckId: result?.Summary.DeckId,
+                                Name: result?.Summary.Name ?? string.Empty,
+                                Format: result?.Summary.Attributes.First(a => a.Name == "Format").Value,
+                                MainDeck: result?.Deck.MainDeck ?? new ArraySegment<DeckCard>(),
+                                Sideboard: result?.Deck.Sideboard ?? new ArraySegment<DeckCard>()))
+                        );
+                    }
+                   
                 }
                 catch (Exception e)
                 {

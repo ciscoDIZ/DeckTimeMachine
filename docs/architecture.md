@@ -177,6 +177,28 @@ never take down the watcher or corrupt an existing snapshot.
 
 See [player-log.md](player-log.md) for the format itself.
 
+### Required and optional fields in a deck save
+
+Failing soft raises a sharper question: when a save arrives with a field missing, is the
+entry still worth keeping? The answer turns on an asymmetry. A save that is dropped is gone for
+good — the log is overwritten every session, so the cards that save changed can never be
+recovered. A save kept with a gap only loses that one piece of information, and the gap shows.
+
+- **Required: `DeckId` and `Name`.** Without the id there is no snapshot file to write to;
+  without the name there is nothing to tie that UUID back to a deck a person recognises. A save
+  missing either is skipped.
+- **Optional: everything else, `Format` included.** The client never lets a player build a deck
+  without a format, but that is not the case being guarded against. The case is a client patch
+  that renames the attribute or moves it out of `Attributes`. Were `Format` required, that patch
+  would make every save fail validation, and the tool would keep running while recording
+  nothing — a failure nobody notices until they reach for a version that was never written.
+  Kept optional, every save is still captured, and the breakage shows up as a missing `Format:`
+  line in the snapshots.
+
+A missing optional field should still be reported, so that a format change is noticed rather
+than absorbed. How a snapshot renders an absent format is the snapshot writer's decision, not
+the parser's.
+
 ### Filesystem watching needs a fallback
 
 `FileSystemWatcher` uses inotify on Linux, and writes made from inside a Wine prefix may not

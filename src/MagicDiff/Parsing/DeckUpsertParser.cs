@@ -29,7 +29,7 @@ public class DeckUpsertParser
                             Deck: new Model.Deck(
                                 DeckId: result?.Summary.DeckId,
                                 Name: result?.Summary.Name ?? string.Empty,
-                                Format: result?.Summary.Attributes.First(a => a.Name == "Format").Value,
+                                Format: result?.Summary.Attributes?.FirstOrDefault(a => a.Name == "Format")?.Value ?? null,
                                 MainDeck: result?.Deck.MainDeck ?? new ArraySegment<DeckCard>(),
                                 Sideboard: result?.Deck.Sideboard ?? new ArraySegment<DeckCard>()))
                         );
@@ -70,11 +70,11 @@ public record Deck(IReadOnlyList<DeckCard> MainDeck, IReadOnlyList<DeckCard> Sid
 
 public record Attribute(string Name, string Value);
 public record Summary(
-    IReadOnlyList<Attribute>  Attributes,
+    IReadOnlyList<Attribute>?  Attributes,
     Guid? DeckId,
     string Name)
 {
-    public IReadOnlyList<Attribute> Attributes { get; set; } = Attributes;
+    public IReadOnlyList<Attribute>? Attributes { get; set; } = Attributes;
     public Guid? DeckId { get; set; } = DeckId;
     public string? Name { get; set; } = Name;
 }

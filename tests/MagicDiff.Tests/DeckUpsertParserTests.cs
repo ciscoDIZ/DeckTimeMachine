@@ -12,6 +12,35 @@ public class DeckUpsertParserTests
     private static IEnumerable<string> Fixture(string name) =>
         File.ReadLines(Path.Combine("Fixtures", name));
 
+    /// <summary>
+    /// The one real <c>DeckUpsertDeckV3</c> request line in the fixture. The edge cases below are
+    /// all derived from it by deletion only — the same rule the trimmed fixtures follow — so every
+    /// byte the parser sees is still a byte Arena wrote.
+    /// </summary>
+    private static string SaveLine() =>
+        Fixture("deck-upsert-v3.log").Single(line =>
+            line.StartsWith("[UnityCrossThreadLogger]==> DeckUpsertDeckV3 ", StringComparison.Ordinal));
+
+    /// <summary>Removes the first occurrence of <paramref name="fragment"/>, which must exist.</summary>
+    private static string Without(string line, string fragment)
+    {
+        // A fragment that is not there would leave the line untouched, and the test would pass
+        // while proving nothing.
+        var start = line.IndexOf(fragment, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Fragment not found in the fixture: {fragment}");
+        return line.Remove(start, fragment.Length);
+    }
+
+    /// <summary>Removes everything from <paramref name="from"/> up to, not including, <paramref name="until"/>.</summary>
+    private static string WithoutRange(string line, string from, string until)
+    {
+        var start = line.IndexOf(from, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Fragment not found in the fixture: {from}");
+        var end = line.IndexOf(until, start, StringComparison.Ordinal);
+        Assert.True(end > start, $"Fragment not found in the fixture: {until}");
+        return line.Remove(start, end - start);
+    }
+
     [Fact]
     public void Parses_the_whole_deck_from_a_save_entry()
     {
@@ -49,5 +78,119 @@ public class DeckUpsertParserTests
         // StartHook carries decks too, in a different shape and under a different label. Matching
         // it here would mean a login replayed as a save on every launch.
         Assert.Empty(DeckUpsertParser.Parse(Fixture("start-hook-trimmed.log")));
+    }
+
+    [Fact]
+    public void Returns_every_save_in_the_log()
+    {
+        // A session with two saves, built from real bytes by concatenation alone.
+        var log = Fixture("deck-upsert-v3.log").Concat(Fixture("deck-upsert-v3.log"));
+
+        Assert.Equal(2, DeckUpsertParser.Parse(log).Count());
+    }
+
+    // --- Entries that are not deck saves ---------------------------------------------------------
+
+    [Fact]
+    public void Skips_requests_to_other_endpoints()
+    {
+        // Every launch logs `==>` requests such as GetFormats; none of them is a save. Deleting
+        // "Upsert" turns the real line into `==> DeckDeckV3 {...}`: a request, to an endpoint that
+        // is not the one we want. Swap in a real GetFormats line once one has been captured.
+        var otherEndpoint = Without(SaveLine(), "Upsert");
+
+        Assert.Empty(DeckUpsertParser.Parse([otherEndpoint]));
+    }
+
+    // --- Broken entries: skipped, never fatal ----------------------------------------------------
+
+    [Fact]
+    public void Skips_a_save_whose_json_was_cut_off()
+    {
+        // What a tail reader sees if it catches a line while Arena is still writing it.
+        var truncated = SaveLine()[..(SaveLine().Length / 2)];
+
+        Assert.Empty(DeckUpsertParser.Parse([truncated]));
+    }
+
+    [Fact]
+    public void A_broken_entry_does_not_stop_the_ones_after_it()
+    {
+        var truncated = SaveLine()[..(SaveLine().Length / 2)];
+        var log = new[] { truncated }.Concat(Fixture("deck-upsert-v3.log"));
+
+        // One bad line costs one entry, not the whole log.
+        Assert.Single(DeckUpsertParser.Parse(log));
+    }
+
+    [Fact]
+    public void Skips_an_entry_without_a_request()
+    {
+        var line = SaveLine();
+        // Everything from `,"request":` to the closing brace of the envelope.
+        var request = line[line.IndexOf(""","request":""", StringComparison.Ordinal)..^1];
+
+        Assert.Empty(DeckUpsertParser.Parse([Without(line, request)]));
+    }
+
+    // --- Saves missing what a snapshot cannot do without -----------------------------------------
+
+    [Fact]
+    public void Skips_a_save_without_a_deck_id()
+    {
+        // The id names the snapshot file. Without it there is nowhere to write the deck.
+        var line = Without(SaveLine(), """\"DeckId\":\"b0c3a886-3994-429c-8c3f-d63d3d78fa3c\",""");
+
+        Assert.Empty(DeckUpsertParser.Parse([line]));
+    }
+
+    [Fact]
+    public void Skips_a_save_without_a_name()
+    {
+        // The Name: line is the only thing tying a UUID-named file back to a deck a human knows.
+        var line = Without(SaveLine(), """\"Name\":\"Jeskai Stella-Copy\",""");
+
+        Assert.Empty(DeckUpsertParser.Parse([line]));
+    }
+
+    [Fact]
+    public void Skips_a_save_without_card_lists()
+    {
+        // Drops the whole `Deck` object, leaving Summary and ActionType.
+        var line = WithoutRange(SaveLine(), """,\"Deck\":{""", """,\"ActionType\":""");
+
+        Assert.Empty(DeckUpsertParser.Parse([line]));
+    }
+
+    // --- Saves missing what a snapshot can do without --------------------------------------------
+
+    [Fact]
+    public void Format_is_optional()
+    {
+        // Attributes are a list searched by name, and Arena omits what it has no value for.
+        var line = Without(SaveLine(), """,{\"name\":\"Format\",\"value\":\"Timeless\"}""");
+
+        var save = Assert.Single(DeckUpsertParser.Parse([line]));
+        Assert.Null(save.Deck.Format);
+        Assert.Equal("Jeskai Stella-Copy", save.Deck.Name);
+    }
+
+    [Fact]
+    public void Attributes_are_optional()
+    {
+        var line = WithoutRange(SaveLine(), """\"Attributes\":[""", """\"Description\":""");
+
+        var save = Assert.Single(DeckUpsertParser.Parse([line]));
+        Assert.Null(save.Deck.Format);
+    }
+
+    [Fact]
+    public void A_missing_sideboard_reads_as_empty()
+    {
+        var line = WithoutRange(SaveLine(), """\"Sideboard\":[""", """\"CommandZone\":""");
+
+        var save = Assert.Single(DeckUpsertParser.Parse([line]));
+        Assert.Empty(save.Deck.Sideboard);
+        Assert.Equal(22, save.Deck.MainDeck.Count);
     }
 }

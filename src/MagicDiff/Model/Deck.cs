@@ -1,37 +1,14 @@
 namespace MagicDiff.Model;
 
-public record Deck(
-    Guid DeckId,
-    string? Name,
-    List<DeckAttribute> Attributes,
-    string? Description,
-    int DeckTileId,
-    int DeckArtId)
+public record Deck(Guid? DeckId, string Name, string? Format, IReadOnlyList<DeckCard> MainDeck, IReadOnlyList<DeckCard> Sideboard)
 {
-    public Guid DeckId { get; set; } = DeckId;
+    public Guid? DeckId { get; set; } = DeckId;
     public string? Name { get; set; } = Name;
-    public List<DeckAttribute> Attributes { get; set; } = Attributes;
-    public string? Description { get; set; } = Description;
-    public int DeckTileId { get; set; } = DeckTileId;
-    public int DeckArtId { get; set; } = DeckArtId;
+    public string? Format { get; set; } = Format;
+    public IReadOnlyList<DeckCard> MainDeck { get; set; } = MainDeck;
+    public IReadOnlyList<DeckCard> Sideboard { get; set; } = Sideboard;
 }
-
-public record DeckAttribute(string? Name, string? Value)
-{
-    public string? Name { get; set; } = Name;
-    public string? Value { get; set; } = Value;
-}
-
-public record PreferredCosmetic(
-    string? Avatar,
-    string? Sleeve,
-    string? Pet,
-    string? Title,
-    List<string?> Emotes)
-{
-    public string? Avatar { get; set; } = Avatar;
-    public string? Sleeve { get; set; } = Sleeve;
-    public string? Pet { get; set; } = Pet;
-    public string? Title { get; set; } = Title;
-    public List<string?> Emotes { get; set; } = Emotes;
-}
+ public record DeckCard(
+    int CardId,
+    int Quantity
+ );

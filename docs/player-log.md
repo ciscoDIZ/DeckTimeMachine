@@ -277,12 +277,47 @@ everything needed for a decklist line — `72308` gives `Languish (JMP) 246`. Bu
 endpoint `/cards/collection` **rejects `arena_id` identifiers** (`Invalid identifier schema`),
 so there is no batch lookup. Resolving a library of 78 decks one card at a time is not viable.
 
-The workable approach is a local index, built once and refreshed when a set releases:
+The workable approach is a local index, built from **Scryfall bulk data**: the canonical
+source, with no third-party dependency in between.
+[mtgatool-metadata](https://github.com/mtgatool/mtgatool-metadata) publishes a prebuilt
+database and would be less work, but it ties the tool to someone else's uptime and update
+cadence.
 
-- **Scryfall bulk data** (`default_cards`), filtered to entries that have an `arena_id`. The
-  canonical source, no third-party dependency.
-- **[mtgatool-metadata](https://github.com/mtgatool/mtgatool-metadata)**, which publishes a
-  prebuilt database. Less work, but a dependency on someone else's uptime and update cadence.
+### Building the index
+
+`GET /bulk-data` lists the available files; the one to take is `default_cards`. It has to be
+that one and not `oracle_cards`: `arena_id` belongs to a *printing*, and `oracle_cards` keeps a
+single printing per card.
+
+The file is hundreds of megabytes, but none of it needs to be kept. It is read as a stream
+(`JsonSerializer.DeserializeAsyncEnumerable`), each entry without an `arena_id` is dropped on
+the fly, and only what a decklist line needs is written out — `arena_id`, `name`, `set`,
+`collector_number` — plus the time of the download. The raw file never reaches the disk.
+
+The index lives in the app's local data folder (`SpecialFolder.LocalApplicationData`), not in
+the repository: committed, it would go stale with the next set and force a release just to
+update data.
+
+### When to refresh it
+
+Not on every launch, and not by comparing dates. Scryfall regenerates its bulk files daily,
+since they carry prices, so their `updated_at` changes every day while the cards themselves
+change only when a set releases.
+
+The signal is an **unknown card**. If every id in a save is in the index, there is nothing to
+refresh and no network call is made, which covers almost every run. A card that is missing is
+almost always one from a set released since the last download, so that is what triggers a new
+one:
+
+1. No index yet: download.
+2. Resolve the save's cards against the index.
+3. An id is unknown: download once more and retry.
+4. Still unknown: write the line with the raw id, a visible gap rather than a dropped card,
+   the same way a missing format degrades.
+
+Step 3 does not run again if the last download is less than a day old. Some Arena cards may
+never get an `arena_id` on Scryfall, and without that limit each save containing one would
+download the whole file again.
 
 Split cards come back with both halves in the name — `Sea Gate Restoration // Sea Gate, Reborn`
 — and some Arena-only reprints carry set codes such as `EA1` that exist nowhere in paper. Both

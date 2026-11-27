@@ -68,7 +68,7 @@ public record DeckSave(string ActionType, Model.Deck Deck);
 
 internal record Envelope(string? Request)
 {
-    public string? Request  { get; set; } = Request;
+    public string? Request  { get; } = Request;
 }
 
 internal record ParseDeckResult(
@@ -81,8 +81,8 @@ internal record ParseDeckResult(
 internal record Deck(IReadOnlyList<DeckCard> MainDeck, IReadOnlyList<DeckCard> Sideboard)
 {
   
-    public IReadOnlyList<DeckCard>? MainDeck { get; set; } = MainDeck;
-    public IReadOnlyList<DeckCard>? Sideboard { get; set; } = Sideboard;
+    public IReadOnlyList<DeckCard>? MainDeck { get; } = MainDeck;
+    public IReadOnlyList<DeckCard>? Sideboard { get; } = Sideboard;
 }
 
 internal record Attribute(string Name, string Value);
@@ -91,7 +91,7 @@ internal record Summary(
     Guid? DeckId,
     string Name)
 {
-    public IReadOnlyList<Attribute>? Attributes { get; set; } = Attributes;
-    public Guid? DeckId { get; set; } = DeckId;
-    public string? Name { get; set; } = Name;
+    public IReadOnlyList<Attribute>? Attributes { get; } = Attributes;
+    public Guid? DeckId { get; } = DeckId;
+    public string? Name { get; } = Name;
 }

@@ -41,7 +41,7 @@ public class DeckUpsertParser
                             decks.Add(new DeckSave(
                                 ActionType: result.ActionType ?? string.Empty,
                                 Deck: new Model.Deck(
-                                    DeckId: result.Summary.DeckId,
+                                    DeckId: result.Summary.DeckId.Value,
                                     Name: result.Summary.Name,
                                     Format: result
                                         .Summary

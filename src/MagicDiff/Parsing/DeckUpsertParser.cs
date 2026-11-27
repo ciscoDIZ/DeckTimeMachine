@@ -18,32 +18,40 @@ public class DeckUpsertParser
                 try
                 {
                     var split = line.Split(" ", 3);
+                    if (split.Length < 3)
+                    {
+                        continue;
+                    }
+                    
                     var endpoint = split[1];
                     var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                     var envelope = JsonSerializer.Deserialize<Envelope>(
                         split.Last(),
                         options
                     );
-                    var result =
-                        JsonSerializer.Deserialize<ParseDeckResult>(envelope?.Request ?? string.Empty, options);
-                    if (result?.Summary is { DeckId: not null, Name: not null })
+                    var result = JsonSerializer
+                        .Deserialize<ParseDeckResult>(
+                            envelope?.Request ?? string.Empty, options
+                        );
+                    if (result is { Summary:  { DeckId: not null, Name: not null } })
                     {
-                        if (AllowedEndpoint.Equals(endpoint) && result.Deck != null)
+                        if (AllowedEndpoint.Equals(endpoint) && result.Deck is { MainDeck: not null })
                         {
                             decks.Add(new DeckSave(
-                                ActionType: result?.ActionType ?? string.Empty,
+                                ActionType: result.ActionType ?? string.Empty,
                                 Deck: new Model.Deck(
-                                    DeckId: result?.Summary.DeckId,
-                                    Name: result?.Summary.Name ?? string.Empty,
-                                    Format: result?.Summary.Attributes?.FirstOrDefault(a => a.Name == "Format")?.Value ??
-                                            null,
-                                    MainDeck: result?.Deck.MainDeck ?? new List<DeckCard>(),
-                                    Sideboard: result?.Deck.Sideboard ?? new List<DeckCard>()))
+                                    DeckId: result.Summary.DeckId,
+                                    Name: result.Summary.Name,
+                                    Format: result
+                                        .Summary
+                                        .Attributes?
+                                        .FirstOrDefault(a => a.Name == "Format")?
+                                        .Value,
+                                    MainDeck: result.Deck.MainDeck,
+                                    Sideboard: result.Deck.Sideboard ?? new List<DeckCard>()))
                             );
                         }
-                       
                     }
-
                 }
                 catch (JsonException)
                 {
@@ -58,27 +66,27 @@ public class DeckUpsertParser
 
 public record DeckSave(string ActionType, Model.Deck Deck);
 
-public record Envelope(string? Request)
+internal record Envelope(string? Request)
 {
     public string? Request  { get; set; } = Request;
 }
 
-public record ParseDeckResult(
+internal record ParseDeckResult(
     
-    string ActionType,
-    Summary Summary,
+    string? ActionType,
+    Summary? Summary,
     Deck? Deck
 );
 
-public record Deck(IReadOnlyList<DeckCard> MainDeck, IReadOnlyList<DeckCard> Sideboard)
+internal record Deck(IReadOnlyList<DeckCard> MainDeck, IReadOnlyList<DeckCard> Sideboard)
 {
   
-    public IReadOnlyList<DeckCard> MainDeck { get; set; } = MainDeck;
-    public IReadOnlyList<DeckCard> Sideboard { get; set; } = Sideboard;
+    public IReadOnlyList<DeckCard>? MainDeck { get; set; } = MainDeck;
+    public IReadOnlyList<DeckCard>? Sideboard { get; set; } = Sideboard;
 }
 
-public record Attribute(string Name, string Value);
-public record Summary(
+internal record Attribute(string Name, string Value);
+internal record Summary(
     IReadOnlyList<Attribute>?  Attributes,
     Guid? DeckId,
     string Name)

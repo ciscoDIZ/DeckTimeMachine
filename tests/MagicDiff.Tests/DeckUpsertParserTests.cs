@@ -102,6 +102,16 @@ public class DeckUpsertParserTests
         Assert.Empty(DeckUpsertParser.Parse([otherEndpoint]));
     }
 
+    [Fact]
+    public void A_request_to_another_endpoint_does_not_stop_the_saves_after_it()
+    {
+        // Every launch logs requests before the first save. Skipping one has to mean moving on to
+        // the next line, not giving up on the log. With a single line the two look the same.
+        var otherEndpoint = Without(SaveLine(), "Upsert");
+
+        Assert.Single(DeckUpsertParser.Parse([otherEndpoint, SaveLine()]));
+    }
+
     // --- Broken entries: skipped, never fatal ----------------------------------------------------
 
     [Fact]
@@ -121,6 +131,17 @@ public class DeckUpsertParserTests
 
         // One bad line costs one entry, not the whole log.
         Assert.Single(DeckUpsertParser.Parse(log));
+    }
+
+    [Fact]
+    public void A_request_cut_off_before_its_endpoint_does_not_stop_the_ones_after_it()
+    {
+        // Cut right after the arrow, the line still reads as a request but holds neither an
+        // endpoint nor JSON, so it breaks before the JSON parser is ever reached.
+        var line = SaveLine();
+        var cut = line[..(line.IndexOf("==>", StringComparison.Ordinal) + "==>".Length)];
+
+        Assert.Single(DeckUpsertParser.Parse([cut, SaveLine()]));
     }
 
     [Fact]
@@ -162,6 +183,17 @@ public class DeckUpsertParserTests
         Assert.Empty(DeckUpsertParser.Parse([line]));
     }
 
+    [Fact]
+    public void Skips_a_save_without_a_main_deck()
+    {
+        // Read as empty, a missing main deck would enter the history as the player removing every
+        // card, and the next good save as adding them all back. Unlike the sideboard, an empty
+        // main deck is never what the key's absence means.
+        var line = WithoutRange(SaveLine(), """\"MainDeck\":[""", """\"Sideboard\":""");
+
+        Assert.Empty(DeckUpsertParser.Parse([line]));
+    }
+
     // --- Saves missing what a snapshot can do without --------------------------------------------
 
     [Fact]
@@ -192,5 +224,17 @@ public class DeckUpsertParserTests
         var save = Assert.Single(DeckUpsertParser.Parse([line]));
         Assert.Empty(save.Deck.Sideboard);
         Assert.Equal(22, save.Deck.MainDeck.Count);
+    }
+
+    [Fact]
+    public void Keeps_a_deck_with_an_empty_main_deck()
+    {
+        // A deck the player has just created is saved before it holds a card. Arena sends the key
+        // with an empty list: that is a real state of the deck, not a gap.
+        var line = WithoutRange(SaveLine(), """{\"cardId\":91482""", """],\"Sideboard\":""");
+
+        var save = Assert.Single(DeckUpsertParser.Parse([line]));
+        Assert.Empty(save.Deck.MainDeck);
+        Assert.Equal(7, save.Deck.Sideboard.Count);
     }
 }

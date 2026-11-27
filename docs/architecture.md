@@ -115,34 +115,115 @@ repository, so a user who wants a remote can add one; that should be their expli
 
 ### Snapshots are deterministic plain text
 
-One file per deck, named `{deck_id}.txt`. Lines in Arena's own import format:
+One file per deck, named `{deck_id}.txt`. Cards are stored by their Arena id, not by name:
 
 ```
-4 Lightning Bolt (STA) 123
+Name: Jeskai Stella-Copy
+Format: Timeless
+
+Deck
+4 72308
+1 86856
+2 91482
+
+Sideboard
+2 70205
 ```
 
-Two rules that matter more than they look:
+#### Stored by id, shown by name
 
-- **Alphabetical order, not mana curve.** Sorting by CMC would require card data from Scryfall
-  in v1, pulling a network dependency and a cache into the very first version. Alphabetical
-  sorting needs nothing but the card name, and a stable sort is what keeps diffs readable.
-- **The deck name and format go in the file; the date does not.** A timestamp inside the
-  snapshot would change on every save, so every diff would contain a spurious line. The date
-  belongs to the commit, which already records it properly.
+The file records what Arena sent, and nothing derived from it. Names, sets and collector numbers
+come from the card index (see [player-log.md](player-log.md#resolving-card-ids)) and are only
+applied when a deck is *shown*: in a diff, in a listing, in an export. Three things follow:
+
+- **A commit means the deck changed.** Had the file held names, it would also change whenever
+  the *data* changed: an unknown card resolved once the index caught up, or a set code
+  corrected. Each of those would enter the history as a change the player never made. With ids,
+  the file only changes when the deck does — the one property a version history cannot do
+  without.
+- **Nothing is lost to a bad translation.** The id is the fact; the name is a reading of it. A
+  wrong or stale reading is fixed where it is shown, and the history is left alone.
+- **Capturing a save needs no card data.** The path from log to commit runs without the index
+  and without a network: the only thing that needs names is the commit message, which falls back
+  to the raw id for a card the index does not know.
+
+The price is that the raw file does not read at a glance: `git diff` on its own shows numbers.
+Showing the diff is part of v1 for exactly that reason. The data still outlives the tool, one
+step removed: Arena ids are public, and Scryfall resolves any of them at `/cards/arena/{id}`.
+
+#### Line by line
+
+- **`Name:` always, then `Format:` always.** When the format is not known the line reads
+  `Format: unknown` rather than being left out. A format is not a detail: the same list of cards
+  can be legal in Timeless and not in Historic, so a reader must never take a deck with no
+  format line for a deck where the format does not matter. An explicit `unknown` says something
+  is missing; an absent line just looks like less information.
+- **No date.** A timestamp inside the snapshot would change on every save, so every diff would
+  contain a spurious line. The date belongs to the commit, which already records it properly.
+- **`Deck` and `Sideboard` sections, both always written, even when empty.** A fixed structure
+  keeps the writer free of special cases.
+- **Sorted by id, numerically.** Sorting needs to be stable for diffs to stay readable, and an id
+  sorts without any card data. Alphabetical order, and any order by mana value, belong to the
+  views, which have the names.
+- **Repeated card ids are merged**, with their quantities summed. Whether Arena ever sends the
+  same id twice is unverified, but if it does, `2 X` twice instead of `4 X` would make diffs
+  that describe no real change.
+- **Exact bytes: UTF-8 without a BOM, `\n` line endings, and a final newline**, on every
+  platform. `Environment.NewLine` is `\r\n` on Windows: using it would give the same deck two
+  different files depending on where it was saved, and every line would show as changed.
 
 The `Name:` line is load-bearing, not decoration. Files are named by Arena's `DeckId`, which is
 a UUID: it survives renaming a deck, which is exactly what is wanted, but it tells a human
 nothing. The name inside the file is the only thing tying that UUID back to something
-recognisable, and it is what keeps the promise that this data outlives the tool. Do not remove
-it on the grounds that the name is already known elsewhere.
+recognisable. It is also part of the deck's history: renaming a deck in Arena is a change, and
+it shows up as one. Do not remove it on the grounds that the name is already known elsewhere.
 
 The snapshot is deliberately a partial view. Arena also stores per-deck cosmetics — alternate
 card art in particular — which no plain-text decklist format can express, and which this project
 therefore does not preserve. That is a known limitation, accepted in exchange for a file format
-anyone can read.
+anyone can read. The same goes, in v1, for the `CommandZone` and `Companions` lists of a save:
+the parser does not read them, so a Brawl deck's snapshot does not show its commander.
 
-Commit messages are generated from the diff itself — `+2 Lightning Bolt, -1 Counterspell` — so
-`git log --oneline` is already a readable changelog of the deck.
+Commit messages are generated from the diff, resolved to names — `+2 Lightning Bolt,
+-1 Counterspell` — so `git log --oneline` is already a readable changelog of the deck.
+
+#### Exporting a version
+
+The export to Arena is one of the views, not the stored file. It renders a version in Arena's
+import format:
+
+```
+About
+Name Jeskai Stella-Copy
+
+Deck
+4 Languish (JMP) 246
+1 Sea Gate Restoration // Sea Gate, Reborn (ZNR) 76
+2 Lightning Bolt (STA) 42
+
+Sideboard
+2 Disdainful Stroke (KTK) 37
+```
+
+- **The name is the one that version had**, not the deck's current name. A rename usually marks
+  a change of plan: a land destruction deck that does not work loses its land destruction cards,
+  and its name. Going back to the old version later, because a new card makes the old plan
+  worth another try, means going back to the old plan, under its old name. Arena's import
+  creates a new deck, and that is what this case wants: the old version comes back as a deck of
+  its own, with a history of its own from there on.
+- **Every line is written in Arena's format**, which needs every card resolved. A card the
+  index does not know cannot be written in a form Arena would import, so it is shown as
+  `[arena:91482]`: obvious to a reader, and impossible to mistake for a card name, so the import
+  fails visibly on that line instead of bringing in something else.
+- **Set codes come from Scryfall**, and for a few older sets they are not the ones Arena uses
+  (from memory, unverified: Dominaria is `DOM` on Scryfall and `DAR` on Arena). A line can read
+  correctly and still not import. To be tested against the client when the export is built, and
+  corrected in the export, where it costs no history.
+
+The two examples are the same deck. Apart from `72308`, which Scryfall resolves to Languish,
+the pairings of ids to cards in them are illustrative.
+
+Untested: whether Arena's import accepts the `About` section or only writes it on export.
 
 ### Match results are attributed by timestamp, not by bookkeeping
 
@@ -192,12 +273,12 @@ recovered. A save kept with a gap only loses that one piece of information, and 
   that renames the attribute or moves it out of `Attributes`. Were `Format` required, that patch
   would make every save fail validation, and the tool would keep running while recording
   nothing — a failure nobody notices until they reach for a version that was never written.
-  Kept optional, every save is still captured, and the breakage shows up as a missing `Format:`
-  line in the snapshots.
+  Kept optional, every save is still captured, and the breakage shows up as `Format: unknown`
+  in the snapshots.
 
 A missing optional field should still be reported, so that a format change is noticed rather
 than absorbed. How a snapshot renders an absent format is the snapshot writer's decision, not
-the parser's.
+the parser's; it writes `Format: unknown` (see the snapshot format above).
 
 ### Filesystem watching needs a fallback
 

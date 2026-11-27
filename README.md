@@ -27,18 +27,23 @@ That gives you, for free and without inventing anything:
 
 - a full, dated history of every deck you have edited,
 - a real diff between any two points in time (`+2 Lightning Bolt`, `-1 Counterspell`),
-- storage that is just text files in a git repo you own, readable without this tool.
+- storage that is just text files in a git repo you own, in a format you can read and
+  resolve without this tool.
 
-Snapshots look like this — one file per deck, sorted alphabetically so the diffs stay clean:
+Snapshots look like this — one file per deck, cards stored by their Arena id:
 
 ```
 Name: Boros Aggro
 Format: Standard
 
-4 Lightning Bolt (STA) 123
-2 Monastery Swiftspear (MH3) 148
+Deck
+4 72308
+2 86856
 ...
 ```
+
+The ids are what Arena sends, so a snapshot only changes when the deck does. Names are filled in
+when a version is shown or exported, from a local index built from Scryfall's public data.
 
 ## Going back
 
@@ -57,7 +62,7 @@ always about a couple of specific cards, not about restoring a whole 75.
 **Revert to the clipboard.** For a wholesale rollback, Deck Time Machine puts the old list on
 your clipboard in Arena's import format and you press Import in the client. It is one button —
 but Arena's import creates a *new* deck rather than overwriting the current one, so this forks
-your history: the imported deck starts its own timeline.
+your history: the imported deck starts its own timeline, under the name that version had.
 
 Use the diff when you can. Use the clipboard when the deck has drifted too far to patch by hand.
 

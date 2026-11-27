@@ -22,8 +22,9 @@ The minimum that is actually a product. Without the diff there is no product at 
 
 - [ ] Locate the log (`ILogLocator`, per-platform probing + manual override in configuration)
 - [ ] Read the log (`ILogSource`, `FileShare.ReadWrite`, watcher with polling fallback)
-- [ ] Extract deck update entries and parse them into a deck model
-- [ ] Write deterministic plain-text snapshots, one file per deck
+- [x] Extract deck update entries and parse them into a deck model
+- [ ] Write deterministic plain-text snapshots, one file per deck, cards stored by Arena id
+- [ ] Build the card index from Scryfall bulk data, to show ids as names
 - [ ] Commit each save, with a message generated from the diff
 - [ ] List the versions of a deck
 - [ ] Show the diff between two versions — the primary way back, since applying a couple of
@@ -32,8 +33,8 @@ The minimum that is actually a product. Without the diff there is no product at 
       when a deck has drifted too far to patch by hand
 - [ ] CLI covering all of the above
 
-Explicitly **not** in v1: mana curve sorting (needs Scryfall), any GUI, any card metadata,
-match results.
+Explicitly **not** in v1: mana curve sorting, any GUI, any card metadata beyond what a decklist
+line needs (name, set, collector number), match results.
 
 ## v2 — did the change actually work?
 
@@ -88,6 +89,9 @@ that shows it.
   will track the result as a separate deck. Current position: let it fork, and document it.
   Stitching histories back together by name or list similarity is guesswork, and guessing wrong
   corrupts the exact thing the user came here to protect.
+  It is also what the main use of a revert wants: going back to an old plan, under the name
+  that version had, as a deck of its own from there on (see
+  [architecture.md](architecture.md#exporting-a-version)).
 - **Can a match be attributed to a specific deck in the log?** Very likely — 17Lands does deck
   and match correlation — but unverified. The whole of v2 rests on it.
 - **How many games before a percentage is worth showing at all?** Even with the interval

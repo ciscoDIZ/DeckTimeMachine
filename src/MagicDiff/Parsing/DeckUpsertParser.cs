@@ -3,8 +3,11 @@ using MagicDiff.Model;
 
 namespace MagicDiff.Parsing;
 
+
+
 public class DeckUpsertParser
 {
+    private const string AllowedEndpoint = "DeckUpsertDeckV3";
     public static IEnumerable<DeckSave> Parse(IEnumerable<string> lines)
     {
         var decks = new List<DeckSave>();
@@ -14,33 +17,39 @@ public class DeckUpsertParser
             {
                 try
                 {
-                    var split = line.Split("DeckUpsertDeckV3");
+                    var split = line.Split(" ", 3);
+                    var endpoint = split[1];
                     var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                     var envelope = JsonSerializer.Deserialize<Envelope>(
-                        split[1],
+                        split.Last(),
                         options
                     );
                     var result =
                         JsonSerializer.Deserialize<ParseDeckResult>(envelope?.Request ?? string.Empty, options);
                     if (result?.Summary is { DeckId: not null, Name: not null })
                     {
-                        decks.Add(new DeckSave(
-                            ActionType: result?.ActionType ?? string.Empty,
-                            Deck: new Model.Deck(
-                                DeckId: result?.Summary.DeckId,
-                                Name: result?.Summary.Name ?? string.Empty,
-                                Format: result?.Summary.Attributes?.FirstOrDefault(a => a.Name == "Format")?.Value ?? null,
-                                MainDeck: result?.Deck.MainDeck ?? new ArraySegment<DeckCard>(),
-                                Sideboard: result?.Deck.Sideboard ?? new ArraySegment<DeckCard>()))
-                        );
+                        if (AllowedEndpoint.Equals(endpoint) && result.Deck != null)
+                        {
+                            decks.Add(new DeckSave(
+                                ActionType: result?.ActionType ?? string.Empty,
+                                Deck: new Model.Deck(
+                                    DeckId: result?.Summary.DeckId,
+                                    Name: result?.Summary.Name ?? string.Empty,
+                                    Format: result?.Summary.Attributes?.FirstOrDefault(a => a.Name == "Format")?.Value ??
+                                            null,
+                                    MainDeck: result?.Deck.MainDeck ?? new List<DeckCard>(),
+                                    Sideboard: result?.Deck.Sideboard ?? new List<DeckCard>()))
+                            );
+                        }
+                       
                     }
-                   
+
                 }
-                catch (Exception e)
+                catch (JsonException)
                 {
-                    return  new List<DeckSave>();
+                    continue;
                 }
-                
+
             }
         }
         return  decks;
@@ -58,7 +67,7 @@ public record ParseDeckResult(
     
     string ActionType,
     Summary Summary,
-    Deck Deck
+    Deck? Deck
 );
 
 public record Deck(IReadOnlyList<DeckCard> MainDeck, IReadOnlyList<DeckCard> Sideboard)

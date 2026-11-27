@@ -1,15 +1,16 @@
 using System.Text.Json;
 using MagicDiff.Model;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MagicDiff.Parsing;
-
-
 
 public class DeckUpsertParser
 {
     private const string AllowedEndpoint = "DeckUpsertDeckV3";
-    public static IEnumerable<DeckSave> Parse(IEnumerable<string> lines)
+    public static IEnumerable<DeckSave> Parse(IEnumerable<string> lines, ILogger? logger = null)
     {
+        logger ??= NullLogger.Instance;
         var decks = new List<DeckSave>();
         foreach (var line in lines)
         {
@@ -53,11 +54,10 @@ public class DeckUpsertParser
                         }
                     }
                 }
-                catch (JsonException)
+                catch (JsonException e)
                 {
-                    continue;
+                    logger.LogError(e, "Skipped a malformed log entry: {Reason}", e.Message);
                 }
-
             }
         }
         return  decks;

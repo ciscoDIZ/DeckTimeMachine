@@ -8,7 +8,3 @@ public record Deck(Guid DeckId, string Name, string? Format, IReadOnlyList<DeckC
     public IReadOnlyList<DeckCard> MainDeck { get; } = MainDeck;
     public IReadOnlyList<DeckCard> Sideboard { get; } = Sideboard;
 }
- public record DeckCard(
-    int CardId,
-    int Quantity
- );

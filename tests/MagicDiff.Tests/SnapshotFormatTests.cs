@@ -3,7 +3,7 @@ using MagicDiff.Snapshots;
 
 namespace MagicDiff.Tests;
 
-public class SnapshotWriterTests
+public class SnapshotFormatTests
 {
     private static readonly Guid AnyId = Guid.Parse("b0c3a886-3994-429c-8c3f-d63d3d78fa3c");
 
@@ -42,7 +42,7 @@ public class SnapshotWriterTests
                 "",
                 "Sideboard",
                 "2 70205"),
-            SnapshotWriter.Write(deck));
+            SnapshotFormat.Render(deck));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class SnapshotWriterTests
         // The same cards can be legal in Timeless and not in Historic. A snapshot with no format
         // line would read as a deck where the format does not matter; "unknown" says something
         // is missing.
-        var text = SnapshotWriter.Write(DeckWith(format: null));
+        var text = SnapshotFormat.Render(DeckWith(format: null));
 
         Assert.Contains("\nFormat: unknown\n", text);
     }
@@ -59,7 +59,7 @@ public class SnapshotWriterTests
     [Fact]
     public void Writes_an_empty_sideboard_as_a_header_with_no_cards()
     {
-        var text = SnapshotWriter.Write(DeckWith(mainDeck: [Card(72308, 4)]));
+        var text = SnapshotFormat.Render(DeckWith(mainDeck: [Card(72308, 4)]));
 
         Assert.EndsWith(Lines("", "Sideboard"), text);
     }
@@ -76,7 +76,7 @@ public class SnapshotWriterTests
                 "Deck",
                 "",
                 "Sideboard"),
-            SnapshotWriter.Write(DeckWith()));
+            SnapshotFormat.Render(DeckWith()));
     }
 
     // --- Order and determinism ------------------------------------------------------------------
@@ -88,7 +88,7 @@ public class SnapshotWriterTests
         // with ids of equal length and fail on the first deck that mixes them.
         var deck = DeckWith(mainDeck: [Card(86856, 1), Card(9, 1), Card(100, 1)]);
 
-        Assert.Contains(Lines("Deck", "1 9", "1 100", "1 86856"), SnapshotWriter.Write(deck));
+        Assert.Contains(Lines("Deck", "1 9", "1 100", "1 86856"), SnapshotFormat.Render(deck));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class SnapshotWriterTests
         var one = DeckWith(mainDeck: [Card(72308, 4), Card(86856, 1)], sideboard: [Card(70205, 2), Card(68653, 1)]);
         var other = DeckWith(mainDeck: [Card(86856, 1), Card(72308, 4)], sideboard: [Card(68653, 1), Card(70205, 2)]);
 
-        Assert.Equal(SnapshotWriter.Write(one), SnapshotWriter.Write(other));
+        Assert.Equal(SnapshotFormat.Render(one), SnapshotFormat.Render(other));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class SnapshotWriterTests
         // would make a diff describing no real change.
         var deck = DeckWith(mainDeck: [Card(72308, 2), Card(86856, 1), Card(72308, 2)]);
 
-        Assert.Contains(Lines("Deck", "4 72308", "1 86856"), SnapshotWriter.Write(deck));
+        Assert.Contains(Lines("Deck", "4 72308", "1 86856"), SnapshotFormat.Render(deck));
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class SnapshotWriterTests
         // repeated entry.
         var deck = DeckWith(mainDeck: [Card(72308, 2)], sideboard: [Card(72308, 1)]);
 
-        var text = SnapshotWriter.Write(deck);
+        var text = SnapshotFormat.Render(deck);
 
         Assert.Contains(Lines("Deck", "2 72308", ""), text);
         Assert.EndsWith(Lines("Sideboard", "1 72308"), text);
@@ -132,7 +132,7 @@ public class SnapshotWriterTests
     {
         // Environment.NewLine is "\r\n" on Windows: the same deck would give a different file
         // depending on where it was saved, and every line would show as changed.
-        var text = SnapshotWriter.Write(DeckWith(mainDeck: [Card(72308, 4)], sideboard: [Card(70205, 2)]));
+        var text = SnapshotFormat.Render(DeckWith(mainDeck: [Card(72308, 4)], sideboard: [Card(70205, 2)]));
 
         Assert.DoesNotContain("\r", text);
     }
@@ -142,7 +142,7 @@ public class SnapshotWriterTests
     {
         // A missing final newline makes git report "\ No newline at end of file" and turns the last
         // line into a change whenever a card is added after it.
-        var text = SnapshotWriter.Write(DeckWith(mainDeck: [Card(72308, 4)], sideboard: [Card(70205, 2)]));
+        var text = SnapshotFormat.Render(DeckWith(mainDeck: [Card(72308, 4)], sideboard: [Card(70205, 2)]));
 
         Assert.EndsWith("2 70205\n", text);
         Assert.False(text.EndsWith("\n\n"), "The snapshot ends with a blank line.");

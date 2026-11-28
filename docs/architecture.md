@@ -30,7 +30,10 @@ Windows framework, Linux and macOS builds stop working, and this is a cross-plat
 Player.log ──> ILogSource ──> log entry ──> deck parser ──> Deck model
                                                               │
                                                               v
-                                                        snapshot writer
+                                                      snapshot format (text)
+                                                              │
+                                                              v
+                                                       snapshot writer (disk)
                                                               │
                                                               v
                                                      git commit (LibGit2Sharp)
@@ -48,7 +51,9 @@ Five stages, each replaceable in isolation:
    hand-written fake, no mocking library needed.
 3. **Parse a deck out of an entry.** Isolated from reading, so the parser can be tested against
    committed fixtures with no filesystem involved.
-4. **Write a snapshot.** Deterministic plain text, one file per deck.
+4. **Render and write a snapshot.** Deterministic plain text, one file per deck. Rendering and
+   writing are separate: `SnapshotFormat` turns a deck into text and is a pure function, tested
+   with strings alone; the snapshot writer puts that text at `{deck_id}.txt` in the repository.
 5. **Commit.** One save in Arena, one commit. Each save logs a `DeckUpsertDeckV3` entry carrying
    the whole deck — observed on a real client, see [player-log.md](player-log.md). The other
    source is the full dump of every deck at login (`StartHook`), which seeds the initial import;
@@ -161,7 +166,7 @@ step removed: Arena ids are public, and Scryfall resolves any of them at `/cards
 - **No date.** A timestamp inside the snapshot would change on every save, so every diff would
   contain a spurious line. The date belongs to the commit, which already records it properly.
 - **`Deck` and `Sideboard` sections, both always written, even when empty.** A fixed structure
-  keeps the writer free of special cases.
+  keeps the rendering free of special cases.
 - **Sorted by id, numerically.** Sorting needs to be stable for diffs to stay readable, and an id
   sorts without any card data. Alphabetical order, and any order by mana value, belong to the
   views, which have the names.
@@ -277,7 +282,7 @@ recovered. A save kept with a gap only loses that one piece of information, and 
   in the snapshots.
 
 A missing optional field should still be reported, so that a format change is noticed rather
-than absorbed. How a snapshot renders an absent format is the snapshot writer's decision, not
+than absorbed. How a snapshot renders an absent format is `SnapshotFormat`'s decision, not
 the parser's; it writes `Format: unknown` (see the snapshot format above).
 
 ### Filesystem watching needs a fallback

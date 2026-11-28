@@ -64,8 +64,8 @@ public class DeckUpsertParserTests
         Assert.Equal(22, deck.MainDeck.Count);
         Assert.Equal(60, deck.MainDeck.Sum(card => card.Quantity));
 
-        // Pins the cardId/quantity pairing, and with it the order Arena sent. Alphabetical order
-        // belongs to the snapshot writer, not here.
+        // Pins the cardId/quantity pairing, and with it the order Arena sent. Sorting belongs to
+        // SnapshotFormat, not here.
         Assert.Equal(new DeckCard(91482, 4), deck.MainDeck[0]);
 
         Assert.Equal(7, deck.Sideboard.Count);

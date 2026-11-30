@@ -1,4 +1,6 @@
+using LibGit2Sharp;
 using MagicDiff.Model;
+using static LibGit2Sharp.FileStatus;
 
 namespace MagicDiff.Snapshots;
 
@@ -10,5 +12,30 @@ namespace MagicDiff.Snapshots;
 public class SnapshotWriter(string repositoryPath)
 {
     /// <summary>Returns whether a commit was made.</summary>
-    public bool Save(Deck deck) => throw new NotImplementedException();
+    public bool Save(Deck deck)
+    {
+        if (!Repository.IsValid(repositoryPath))
+        {
+            Repository.Init(repositoryPath);
+        }
+        using var repository = new Repository(repositoryPath);
+        var path = Path.Combine(repositoryPath, $"{deck.DeckId}.txt");
+        var content = SnapshotFormat.Render(deck);
+        
+        File.WriteAllText(path, content);
+        if (repository.RetrieveStatus(path) != Unaltered)
+        {
+            Commands.Stage(repository, path);
+            Commit($"Updated {deck.DeckId}");
+            return true;
+        }  
+        
+        return false;
+        
+        void Commit(string message)
+        {
+            var signature = new Signature(new Identity("Deck Time Machine", "deck-time-machine@localhost"), DateTime.Now);
+            repository.Commit(message, signature, signature);
+        }
+    }
 }

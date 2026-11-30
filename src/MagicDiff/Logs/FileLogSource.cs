@@ -2,12 +2,23 @@ namespace MagicDiff.Logs;
 
 public class FileLogSource : ILogSource
 {
-    public FileLogSource(string path)
+    private string FilePath { get; }
+    
+    public FileLogSource(string filePath)
     {
+        FilePath = filePath;
     }
 
     public IEnumerable<string> ReadLines()
     {
-        throw new NotImplementedException();
+        using var stream = new FileStream(
+            FilePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete
+        );
+        using var reader = new StreamReader(stream);
+        while (reader.ReadLine() is { } line)
+            yield return line;
     }
 }

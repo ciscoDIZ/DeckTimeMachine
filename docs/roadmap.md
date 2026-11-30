@@ -2,8 +2,9 @@
 
 ## Where the project is
 
-Step 0 is done: real log fragments are captured and kept as test fixtures. Implementation of
-the core is just starting; there is no application yet.
+Step 0 is done: real log fragments are captured and kept as test fixtures. The core can parse a
+deck save out of a log entry and commit it as a snapshot, but nothing reads a real log yet, and
+there is no application.
 
 ## Step 0 — capture real logs (done)
 
@@ -23,7 +24,7 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [ ] Locate the log (`ILogLocator`, per-platform probing + manual override in configuration)
 - [ ] Read the log (`ILogSource`, `FileShare.ReadWrite`, watcher with polling fallback)
 - [x] Extract deck update entries and parse them into a deck model
-- [ ] Write deterministic plain-text snapshots, one file per deck, cards stored by Arena id
+- [x] Write deterministic plain-text snapshots, one file per deck, cards stored by Arena id
 - [ ] Build the card index from Scryfall bulk data, to show ids as names
 - [ ] Commit each save, with a message generated from the diff
 - [ ] List the versions of a deck

@@ -111,6 +111,26 @@ whether the working tree differs; if it does not, there is no commit. This matte
 sounds: the login payload republishes every deck on every launch, and without this check each
 launch would produce a commit that records nothing.
 
+**A save is dated by Arena, not by the moment it is read.** The log is read whole, and read
+again on the next run, so the same saves arrive more than once. The check above does not make
+that harmless. Take a session with two saves of one deck, v1 then v2, read again after v2 is
+committed: v1 differs from the tree and is committed, then v2 is committed again — two commits
+that undo and redo a change made once. And a commit dated when the tool ran would misplace
+every match in v2, which goes to the commit in force at the match's timestamp (see below).
+
+Every save already carries the instant it was made, in the `LastUpdated` attribute of the
+request's `Summary`. So:
+
+- The parser reads `LastUpdated` into the save. It is optional, like every field but `DeckId`
+  and `Name` (see "Required and optional fields in a deck save").
+- The commit is dated with that instant, author and committer alike, not with the clock at
+  import time.
+- A save no newer than the last commit touching that deck's file is skipped: it is already in
+  the history.
+
+Reading the same log twice then changes nothing, and the history's timeline is Arena's own.
+Still open: which date a save without `LastUpdated` gets.
+
 On first run the repository does not exist: initialise it, write every deck, and commit the lot
 as a single initial import. Everything after that is incremental.
 

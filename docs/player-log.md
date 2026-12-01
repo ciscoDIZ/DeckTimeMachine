@@ -72,6 +72,9 @@ body is on the **following line**:
 {"NodeStates":{...}}
 ```
 
+The date on the marker line is written in the client's language, and is not to be parsed; see
+"Timestamps".
+
 That split is the detail that most often trips up a first parser: reading the `<==` line and
 looking for a payload on it finds nothing. `==>` is client-to-server, `<==` is server-to-client,
 and the UUID pairs them.
@@ -182,7 +185,9 @@ A few more things worth knowing:
   to 78 real decks. They are trivially separable — a precon has only the `Format` attribute,
   with no `LastUpdated`, `Version`, `TileID` or `IsFavorite`, and its `Name` is an untranslated
   localisation key such as `?=?Loc/Decks/Precon/FNM_Brawl_Kaza`. **Filter on the presence of
-  `LastUpdated`.** `IsNetDeck == true` selects the same 93 by an independent route, which makes
+  `LastUpdated`**, not on it holding a valid date: some of the player's own decks carry the
+  `0001-01-01` sentinel there (see "Timestamps"), and a validity check would drop them without
+  a trace. `IsNetDeck == true` selects the same 93 by an independent route, which makes
   it a useful cross-check. (`DeckGetAllPreconDecksV3` separately returns the whole catalogue —
   702 decks in the sample; the 93 in `StartHook` are the ones this account has been granted.)
 - **`LastPlayed` can be `0001-01-01T00:00:00`.** That is `DateTime.MinValue`, and it means the
@@ -266,6 +271,80 @@ is deliberately not taken here; the reasoning is in
 Navigation itself is logged, as `[UnityCrossThreadLogger]Client.SceneChange` entries naming
 `fromSceneName` and `toSceneName` (`Home`, `DeckListViewer`, `DeckBuilder`, ...). Cheap context
 for knowing what the player is doing, and unrelated to the deck payloads.
+
+## Timestamps
+
+**Only read dates from inside the JSON payloads. Never parse the log's own text lines.**
+
+*Observed on 2026-12-01*, by switching the client from English to Spanish under Steam/Proton on
+a Linux system already set to `es_ES.UTF-8`. The log carries dates of two kinds, and they behave
+very differently.
+
+### The log's own lines are written in the client's language
+
+The marker before each response, and the startup line, are formatted with the culture of the
+running process:
+
+```
+English client:  [UnityCrossThreadLogger]9/7/2026 10:39:50 AM     (M/d/yyyy, 12-hour)
+Spanish client:  [UnityCrossThreadLogger]01/12/2026 6:39:25        (dd/MM/yyyy, 24-hour)
+```
+
+The client's language setting decides it, not the operating system's: the system was Spanish in
+both sessions. And a single log does not even hold one format. In the Spanish session the
+startup line still came out American, five seconds before the first Spanish marker:
+
+```
+Startup Timestamp: 12/1/2026 6:39:20 AM
+[UnityCrossThreadLogger]01/12/2026 6:39:25
+```
+
+Most likely, the process starts in whatever culture the platform hands it (Wine gave `en-US`)
+and switches once the client has loaded its settings. On native Windows the startup line would
+presumably follow the OS culture instead. That is unverified.
+
+None of this can be parsed safely. Nothing in the log names the language; it shows up only as
+localisation keys such as `EPP/Level/XP`, never translated text. Guessing wrong does not fail
+loudly either. For any day from 1 to 12, `01/12/2026` is a valid date in both orders, so a wrong
+guess moves an event to another month without an error.
+
+### Dates inside the JSON do not depend on the language
+
+The payloads travel between client and server, so they are serialised the same way on every
+machine. One session held dates under more than a dozen keys, in two encodings:
+
+- **ISO 8601** strings: `LastUpdated`, `LastPlayed`, `time`, `ServerTimeInternal`,
+  `ProgressedDateTimeUTCInternal` and others.
+- **Unix epoch in milliseconds**: `"timestamp": 1796118348041`, 566 times in one session.
+  Probably from the match messages; to be confirmed with a match fixture before v2 relies on it.
+
+They still differ from key to key, so each one is parsed for what it is, not by a single
+"any log date" parser:
+
+- **The precision varies.** `ServerTimeInternal` carries nine fractional digits
+  (`06:39:32.996960500Z`), more than .NET's `DateTimeOffset` holds.
+- **Not every one has a zone.** `seasonStartTime` (`2026-11-30T20:05:00`) has neither an offset
+  nor `Z`, which makes it as ambiguous as the text lines.
+- **`0001-01-01T00:00:00` appears under many keys.** It is `DateTime.MinValue` and means "no
+  date", never year 1.
+
+### `LastUpdated`
+
+The date a deck save is committed with, so its format is pinned down exactly:
+
+- ISO 8601 with a numeric offset: `2026-09-07T10:39:42.576882+01:00`. The offset is the player's
+  local one at the time of the save.
+- Double-encoded: the attribute's value is a JSON string holding a quoted timestamp (see
+  `StartHook`).
+- **Trailing zeros of the fraction are dropped.** Of 77 values in one session, 65 had seven
+  fractional digits, 11 had six and one had five, and **none ended in `0`**. Written at a fixed
+  seven digits, about one in ten would. So the fixture's `.576882` is really `.5768820`. This is
+  what .NET's `F` specifier does (`.FFFFFFF`), unlike `f`, which always writes every digit. A
+  parser that expects a fixed width, such as the round-trip format `"o"`, rejects a share of
+  real saves. A value whose fraction is exactly zero would presumably carry no fraction at all.
+- **It can be the `0001-01-01T00:00:00` sentinel**, on the player's own decks. Two decks in one
+  `StartHook` carried it, both of them played decks with a real `LastPlayed`. It has not yet
+  been seen in a `DeckUpsertDeckV3` save, where Arena sets the field at the moment of saving.
 
 ## Resolving card IDs
 

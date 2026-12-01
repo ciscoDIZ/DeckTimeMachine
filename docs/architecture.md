@@ -98,7 +98,8 @@ where 78 repositories would cost more in `.git` overhead than the data itself.
 
 Only the player's own decks are committed. Arena's preconstructed decks arrive in the same
 payload and outnumber them, but they never change, are not the user's, and carry untranslated
-localisation keys as names. The filter is the presence of a `LastUpdated` attribute; see
+localisation keys as names. The filter is the presence of a `LastUpdated` attribute, not its
+holding a valid date, since some of the player's own decks carry a placeholder there; see
 [player-log.md](player-log.md).
 
 **Commits are signed with a fixed tool identity**, not the user's git configuration.
@@ -129,7 +130,13 @@ request's `Summary`. So:
   the history.
 
 Reading the same log twice then changes nothing, and the history's timeline is Arena's own.
-Still open: which date a save without `LastUpdated` gets.
+
+A save without a usable `LastUpdated` is dated with the clock at import time. The attribute
+might be absent, empty, or the `0001-01-01` sentinel. Once committed, that date is in git and
+does not move when the log is read again. While the tool is running it is seconds late; only a
+first import of an old log puts it far off. No other date in the log is a fallback. The marker
+line on each response carries one, but it is written in the client's language and cannot be
+parsed reliably (see "Timestamps" in [player-log.md](player-log.md#timestamps)).
 
 On first run the repository does not exist: initialise it, write every deck, and commit the lot
 as a single initial import. Everything after that is incremental.

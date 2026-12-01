@@ -64,7 +64,7 @@ public class DeckUpsertParser
     }
 }
 
-public record DeckSave(string ActionType, Model.Deck Deck);
+public record DeckSave(string ActionType, Model.Deck Deck, DateTimeOffset? LastUpdated = null);
 
 internal record Envelope(string? Request)
 {

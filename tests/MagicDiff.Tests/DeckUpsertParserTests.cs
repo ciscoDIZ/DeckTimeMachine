@@ -226,6 +226,59 @@ public class DeckUpsertParserTests
         Assert.Equal(22, save.Deck.MainDeck.Count);
     }
 
+    // --- When the save was made ------------------------------------------------------------------
+
+    [Fact]
+    public void Reads_when_the_save_was_made()
+    {
+        // The commit is dated with this instant, so re-reading a log replays nothing and a match
+        // in v2 lands on the version that was live when it was played. Arena double-encodes it:
+        // the attribute's value is a JSON string that itself holds a quoted timestamp.
+        var save = Assert.Single(DeckUpsertParser.Parse([SaveLine()]));
+
+        var expected = new DateTimeOffset(2026, 9, 7, 10, 39, 42, TimeSpan.FromHours(1))
+            .AddTicks(5_768_820);
+        Assert.Equal(expected, save.LastUpdated);
+
+        // DateTimeOffset equality compares instants only. The offset is checked on its own, so
+        // a parser that converts to UTC or to the machine's zone still fails here.
+        Assert.Equal(TimeSpan.FromHours(1), save.LastUpdated?.Offset);
+    }
+
+    [Fact]
+    public void LastUpdated_is_optional()
+    {
+        // Every save seen so far has carried it, but like Format it is an attribute looked up by
+        // name. Without it the deck is still worth keeping; the writer falls back to the clock.
+        var line = Without(SaveLine(),
+            """,{\"name\":\"LastUpdated\",\"value\":\"\\\"2026-09-07T10:39:42.576882+01:00\\\"\"}""");
+
+        var save = Assert.Single(DeckUpsertParser.Parse([line]));
+        Assert.Null(save.LastUpdated);
+        Assert.Equal("Jeskai Stella-Copy", save.Deck.Name);
+    }
+
+    [Fact]
+    public void An_empty_LastUpdated_reads_as_missing()
+    {
+        // The attribute is there, the timestamp inside its quotes is not.
+        var line = Without(SaveLine(), "2026-09-07T10:39:42.576882+01:00");
+
+        var save = Assert.Single(DeckUpsertParser.Parse([line]));
+        Assert.Null(save.LastUpdated);
+    }
+
+    [Fact]
+    public void A_LastUpdated_without_its_date_reads_as_missing()
+    {
+        // A lenient parse accepts a bare time and fills in today's date, silently moving the save
+        // to the day the log was read. A timestamp that is not whole is no timestamp at all.
+        var line = Without(SaveLine(), "2026-09-07T");
+
+        var save = Assert.Single(DeckUpsertParser.Parse([line]));
+        Assert.Null(save.LastUpdated);
+    }
+
     [Fact]
     public void Keeps_a_deck_with_an_empty_main_deck()
     {

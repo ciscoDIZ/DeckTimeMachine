@@ -138,6 +138,21 @@ first import of an old log puts it far off. No other date in the log is a fallba
 line on each response carries one, but it is written in the client's language and cannot be
 parsed reliably (see "Timestamps" in [player-log.md](player-log.md#timestamps)).
 
+**Commit dates do not follow the history.** A commit is dated when the save was made, not when
+it was imported, so a child can be older than its parent. Importing a deck saved at 10:00 after
+another deck's save from 11:00 produces exactly that, and it happens routinely. Anything that
+walks a deck's history must therefore walk it in topological order, never by date. With
+LibGit2Sharp 0.32, `repo.Commits.QueryBy(path)` sorts by date by default. On a history like this
+it misses commits, and after a further commit to the same file it throws
+`KeyNotFoundException`. Passing `new CommitFilter { SortBy = CommitSortStrategies.Topological }`
+returns every commit, the newest in the history first. This applies to the importer's
+"last commit of this deck", to listing versions, and to attributing matches in v2.
+
+Within one deck the dates follow the history, because Arena saves a deck one save at a time.
+The clock fallback is the one exception. On a first import of an old log, a save without a date
+is dated now, and every later save of that deck in the same log is then older than it and gets
+skipped. That is accepted for now: no save without `LastUpdated` has been seen yet.
+
 On first run the repository does not exist: initialise it, write every deck, and commit the lot
 as a single initial import. Everything after that is incremental.
 

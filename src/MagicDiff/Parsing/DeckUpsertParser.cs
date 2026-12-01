@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using MagicDiff.Model;
 using Microsoft.Extensions.Logging;
@@ -19,10 +20,7 @@ public class DeckUpsertParser
                 try
                 {
                     var split = line.Split(" ", 3);
-                    if (split.Length < 3)
-                    {
-                        continue;
-                    }
+                    if (split.Length < 3) continue;
                     
                     var endpoint = split[1];
                     var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
@@ -38,8 +36,25 @@ public class DeckUpsertParser
                     {
                         if (AllowedEndpoint.Equals(endpoint) && result.Deck is { MainDeck: not null })
                         {
+
+                            var inputDate = result
+                                .Summary
+                                .Attributes?
+                                .FirstOrDefault(a => a.Name == "LastUpdated")?
+                                .Value;
+                            inputDate = inputDate != null ? inputDate.Trim('"') : null;
+                            
+                            var parseResult = DateTimeOffset.TryParseExact(
+                                inputDate, 
+                                "yyyy-MM-ddTHH:mm:ss.FFFFFFFzzz", 
+                                CultureInfo.InvariantCulture, 
+                                DateTimeStyles.None, 
+                                out DateTimeOffset lastUpdated
+                            );
+                            
                             decks.Add(new DeckSave(
                                 ActionType: result.ActionType ?? string.Empty,
+                                LastUpdated: parseResult ? lastUpdated : null,
                                 Deck: new Model.Deck(
                                     DeckId: result.Summary.DeckId.Value,
                                     Name: result.Summary.Name,

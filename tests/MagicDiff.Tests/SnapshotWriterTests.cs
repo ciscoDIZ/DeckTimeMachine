@@ -174,4 +174,64 @@ public sealed class SnapshotWriterTests : IDisposable
         Assert.Equal("Deck Time Machine", author);
         Assert.Equal("Deck Time Machine", committer);
     }
+
+    // --- When it was committed ------------------------------------------------------------------
+
+    /// <summary>The <c>LastUpdated</c> of the deck-upsert-v3.log fixture, at full precision.</summary>
+    private static readonly DateTimeOffset SavedInArena =
+        new DateTimeOffset(2026, 9, 7, 10, 39, 42, TimeSpan.FromHours(1)).AddTicks(5_768_820);
+
+    /// <summary>Git keeps whole seconds: anything finer is lost on the way into a commit.</summary>
+    private static DateTimeOffset ToTheSecond(DateTimeOffset when) =>
+        new(when.Ticks - when.Ticks % TimeSpan.TicksPerSecond, when.Offset);
+
+    private (DateTimeOffset Author, DateTimeOffset Committer) LatestCommitDates() =>
+        InRepository(repo => (repo.Head.Tip.Author.When, repo.Head.Tip.Committer.When));
+
+    [Fact]
+    public void Dates_the_commit_with_when_the_deck_was_saved()
+    {
+        // The log is read again on every run. Dated by the clock, the same save would land at a
+        // different time on each import, and a match in v2 would go to whichever version happened
+        // to be imported last rather than the one that was live when it was played.
+        new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)), SavedInArena);
+
+        var (author, committer) = LatestCommitDates();
+        Assert.Equal(ToTheSecond(SavedInArena), author);
+        Assert.Equal(ToTheSecond(SavedInArena), committer);
+
+        // Equality above compares instants only. A commit converted to UTC or to the machine's
+        // zone would pass it, and `git log` would show the player a time they never saw.
+        Assert.Equal(TimeSpan.FromHours(1), author.Offset);
+        Assert.Equal(TimeSpan.FromHours(1), committer.Offset);
+    }
+
+    [Fact]
+    public void Without_a_save_date_the_commit_is_dated_now()
+    {
+        // A save whose LastUpdated is missing or unreadable is still worth keeping. Once
+        // committed, the date stays in git and does not move when the log is read again.
+        var before = ToTheSecond(DateTimeOffset.UtcNow);
+
+        new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)), savedAt: null);
+
+        var after = DateTimeOffset.UtcNow;
+        var (author, committer) = LatestCommitDates();
+        Assert.InRange(author, before, after);
+        Assert.InRange(committer, before, after);
+    }
+
+    [Fact]
+    public void The_save_date_stays_out_of_the_snapshot()
+    {
+        // The date belongs to the commit. In the file it would make every save of an unchanged
+        // deck look like a change, and every diff carry a line of noise.
+        var writer = new SnapshotWriter(RepositoryPath);
+        writer.Save(Jeskai(Card(72308, 4)), SavedInArena);
+
+        var committed = writer.Save(Jeskai(Card(72308, 4)), SavedInArena.AddDays(1));
+
+        Assert.False(committed);
+        Assert.Equal(1, CommitCount());
+    }
 }

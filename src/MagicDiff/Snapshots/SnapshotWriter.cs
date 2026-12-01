@@ -11,8 +11,11 @@ namespace MagicDiff.Snapshots;
 /// </summary>
 public class SnapshotWriter(string repositoryPath)
 {
-    /// <summary>Returns whether a commit was made.</summary>
-    public bool Save(Deck deck)
+    /// <summary>
+    /// Returns whether a commit was made. The commit is dated <paramref name="savedAt"/>, the
+    /// moment Arena recorded the save, or the current time when there is none.
+    /// </summary>
+    public bool Save(Deck deck, DateTimeOffset? savedAt = null)
     {
         if (!Repository.IsValid(repositoryPath))
         {

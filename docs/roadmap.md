@@ -2,10 +2,11 @@
 
 ## Where the project is
 
-Step 0 is done: real log fragments are captured and kept as test fixtures. The core can read
-Player.log while Arena holds it open, parse each deck save out of it, and commit the saves its
-history does not have yet, each dated when it was made in Arena. Nothing locates the log or
-watches it yet, the commit messages do not say what changed, and there is no application.
+Step 0 is done: real log fragments are captured and kept as test fixtures. The core can find
+Player.log, at a path it is given or where each platform keeps it, read it while Arena holds it
+open, parse each deck save out of it, and commit the saves its history does not have yet, each
+dated when it was made in Arena. Nothing watches the log yet, there is no configuration to hold
+a manual path, the commit messages do not say what changed, and there is no application.
 
 ## Step 0 — capture real logs (done)
 
@@ -22,7 +23,8 @@ stay out of the repository — they are large and carry account identifiers.
 
 The minimum that is actually a product. Without the diff there is no product at all.
 
-- [ ] Locate the log (`ILogLocator`, per-platform probing + manual override in configuration)
+- [x] Locate the log (`ILogLocator`, per-platform probing, a manual path passed in)
+- [ ] Read the manual log path from configuration
 - [x] Read the log (`ILogSource`, `FileShare.ReadWrite`)
 - [ ] Read `Player-prev.log` before `Player.log`, so saves from a session the tool missed are
       not lost when Arena rotates the log

@@ -7,7 +7,7 @@ public class LogLocator(string? configuredPath, string home, LogPlatform platfor
     {
         if (configuredPath != null)
         {
-            return  configuredPath;
+            return configuredPath;
         }
         var windowsCommonPath = "AppData/LocalLow/Wizards Of The Coast/MTGA";
         var steamPrefix = "steamapps/compatdata/2141910/pfx/drive_c/users/steamuser";

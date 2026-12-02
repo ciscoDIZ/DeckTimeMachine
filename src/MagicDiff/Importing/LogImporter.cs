@@ -1,4 +1,5 @@
 using MagicDiff.Logs;
+using MagicDiff.Parsing;
 using MagicDiff.Snapshots;
 
 namespace MagicDiff.Importing;
@@ -10,5 +11,20 @@ namespace MagicDiff.Importing;
 public class LogImporter(ILogSource source, SnapshotWriter writer)
 {
     /// <summary>Returns how many commits were made.</summary>
-    public int Import() => throw new NotImplementedException();
+    public int Import()
+    {
+        int commits = 0;
+        var deckSaves = DeckUpsertParser.Parse(source.ReadLines());
+        foreach (var deckSave in deckSaves)
+        {
+            var lastUpdated = writer.LastUpdateAt(deckSave.Deck);
+            var isOlder = lastUpdated?.ToUnixTimeSeconds() >= deckSave.LastUpdated?.ToUnixTimeSeconds();
+            if (isOlder) continue;
+            if (writer.Save(deckSave.Deck, deckSave.LastUpdated))
+            {
+                commits++;
+            }
+        }
+        return commits;
+    }
 }

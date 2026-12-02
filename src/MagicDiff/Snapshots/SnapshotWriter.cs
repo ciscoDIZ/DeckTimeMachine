@@ -9,26 +9,34 @@ namespace MagicDiff.Snapshots;
 /// only when the file actually changed. The text itself comes from <see cref="SnapshotFormat"/>.
 /// See docs/architecture.md, under "The repository: where it lives and how it is organised".
 /// </summary>
-public class SnapshotWriter(string repositoryPath)
+public class SnapshotWriter
 {
+    private readonly Repository _repository;
+    private readonly string _repositoryPath;
+
+    public SnapshotWriter(string repositoryPath)
+    {
+        _repositoryPath = repositoryPath;
+        if (!Repository.IsValid(_repositoryPath))
+        {
+            Repository.Init(_repositoryPath);
+        }
+        _repository = new Repository(repositoryPath);
+    }
+
     /// <summary>
     /// Returns whether a commit was made. The commit is dated <paramref name="savedAt"/>, the
     /// moment Arena recorded the save, or the current time when there is none.
     /// </summary>
     public bool Save(Deck deck, DateTimeOffset? savedAt = null)
     {
-        if (!Repository.IsValid(repositoryPath))
-        {
-            Repository.Init(repositoryPath);
-        }
-        using var repository = new Repository(repositoryPath);
-        var path = Path.Combine(repositoryPath, $"{deck.DeckId}.txt");
+        var path = Path.Combine(_repositoryPath, $"{deck.DeckId}.txt");
         var content = SnapshotFormat.Render(deck);
         
         File.WriteAllText(path, content);
-        if (repository.RetrieveStatus(path) != Unaltered)
+        if (_repository.RetrieveStatus(path) != Unaltered)
         {
-            Commands.Stage(repository, path);
+            Commands.Stage(_repository, path);
             Commit($"Updated {deck.DeckId}");
             return true;
         }  
@@ -38,7 +46,18 @@ public class SnapshotWriter(string repositoryPath)
         void Commit(string message)
         {
             var signature = new Signature(new Identity("Deck Time Machine", "deck-time-machine@localhost"), savedAt ?? DateTimeOffset.Now);
-            repository.Commit(message, signature, signature);
+            _repository.Commit(message, signature, signature);
         }
+    }
+
+    public DateTimeOffset? LastUpdateAt(Deck deck)
+    {
+        return _repository
+            .Commits
+            .QueryBy($"{deck.DeckId}.txt", new CommitFilter { SortBy = CommitSortStrategies.Topological})
+            .FirstOrDefault()?
+            .Commit
+            .Author
+            .When;
     }
 }

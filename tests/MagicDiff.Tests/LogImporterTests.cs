@@ -189,6 +189,20 @@ public sealed class LogImporterTests : IDisposable
         Assert.Equal(0, made);
     }
 
+    [Fact]
+    public void A_save_later_in_the_same_minute_as_the_last_commit_is_new()
+    {
+        // The second above is the only window a save is skipped in. Seconds compared on their own,
+        // within a matching minute, would also skip this one: 10:39:57 against a commit at
+        // 10:39:42 reads as already there, and a real change made fifteen seconds later is lost.
+        Import(SaveLine(at: Saved));
+
+        var made = Import(SaveLine(at: Saved.AddSeconds(15), withoutFirstCard: true));
+
+        Assert.Equal(1, made);
+        Assert.DoesNotContain("91482", CommittedSnapshot(JeskaiId));
+    }
+
     // --- One history per deck -------------------------------------------------------------------
 
     [Fact]

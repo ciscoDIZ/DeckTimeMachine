@@ -42,7 +42,7 @@ public class DeckUpsertParser
                                 .Attributes?
                                 .FirstOrDefault(a => a.Name == "LastUpdated")?
                                 .Value;
-                            inputDate = inputDate != null ? inputDate.Trim('"') : null;
+                            inputDate = inputDate?.Trim('"');
                             
                             var parseResult = DateTimeOffset.TryParseExact(
                                 inputDate, 

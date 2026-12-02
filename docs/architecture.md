@@ -42,10 +42,9 @@ Player.log ──> ILogSource ──> log entry ──> deck parser ──> Deck
 Five stages, each replaceable in isolation:
 
 1. **Locate the log.** There is no canonical path, especially on Linux, where Arena runs under
-   Wine/Proton and the path depends on how the user installed it. Hence `ILogLocator`: a
-   per-platform implementation that probes known locations, always with a manual override in
-   configuration. In v1 the manual override is what guarantees the tool works at all;
-   autodetection is a convenience on top.
+   Wine/Proton and the path depends on how the user installed it. Hence `ILogLocator`, always
+   with a manual override in configuration. In v1 the manual override is what guarantees the
+   tool works at all; autodetection is a convenience on top. See "Locating the log" below.
 2. **Read the log.** `ILogSource` exposes the log as a stream of entries. It is the only real
    external dependency of the core, which is exactly why it is an interface — tests use a
    hand-written fake, no mocking library needed.
@@ -75,6 +74,34 @@ for all three platforms.
 
 A pleasant side effect: the history is a plain git repository. If this project is abandoned
 tomorrow, the user's data is still readable with any git client, forever.
+
+### Locating the log
+
+One `LogLocator`, not one implementation per platform: what differs between platforms is only
+the list of places to look, so the list is per platform and the logic is shared. The known
+paths, and how sure we are of each, are in [player-log.md](player-log.md#the-log-file).
+
+- **A configured path always wins.** It is returned as given, with no probing, even when the
+  file is not there. Falling back to a detected log would hide a typo: the user would believe
+  the tool reads the log they named while it reads another. A missing file then fails where it
+  is read, with the path the user wrote in the error.
+- **Otherwise the known paths are probed in order**, and the first `Player.log` that exists is
+  the one. An Arena folder without a `Player.log` in it does not count.
+- **Nothing found is `null`**, not an exception: the caller tells the user to set the path.
+
+The home directory and the platform are passed in rather than read from the environment, so the
+tests build a fake home in a temporary directory and probe every platform's paths from any
+machine. Production passes `Environment.GetFolderPath(SpecialFolder.UserProfile)` and the
+platform from `OperatingSystem`. A passing macOS test proves the locator looks where it is told
+to, not that Arena writes there: that is a fact about Arena, settled only on a real Mac.
+
+Out of reach of probing, and left to the configured path: Steam libraries on another disk
+(found only by reading `libraryfolders.vdf`), Bottles, and hand-made Wine prefixes.
+
+The locator finds `Player.log` alone. Its rotated sibling, `Player-prev.log`, holds the session
+before (see [player-log.md](player-log.md#the-log-file)), and saves made while the tool was not
+running survive only there. Reading it before `Player.log` costs nothing, since saves already
+in the history are skipped, but that belongs to whoever reads the log, not to the locator.
 
 ### The repository: where it lives and how it is organised
 

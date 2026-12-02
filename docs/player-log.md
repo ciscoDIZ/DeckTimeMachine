@@ -25,14 +25,24 @@ expectation for this integration path, not as an anomaly.
 The file is `Player.log`. (The older `output_log.txt` is dead — it is neither used nor updated
 by current clients.)
 
-| OS | Path |
-| --- | --- |
-| Windows | `%USERPROFILE%\AppData\LocalLow\Wizards Of The Coast\MTGA\Player.log` |
-| macOS | `~/Library/Logs/Wizards Of The Coast/MTGA/Player.log` |
-| Linux | Inside the Wine/Proton prefix, e.g. `~/Games/mtg-arena/drive_c/users/<user>/AppData/LocalLow/Wizards Of The Coast/MTGA/Player.log` or `~/.steam/steam/steamapps/compatdata/<appid>/pfx/drive_c/users/steamuser/AppData/LocalLow/...` |
+On Windows and macOS the log has one place. On Linux it lives inside the Wine/Proton prefix,
+and there is no canonical path: it depends entirely on how the user installed the game. Below,
+`<arena>` stands for `AppData/LocalLow/Wizards Of The Coast/MTGA/Player.log`, the Windows path
+as it appears inside a prefix, and every path starts from the user's home directory.
 
-On Linux there is no canonical path: it depends entirely on how the user installed the game.
-Probe the known locations, then always offer a manual path setting as a fallback.
+| Install | Path | How we know |
+| --- | --- | --- |
+| Windows | `<arena>` (that is, `%USERPROFILE%\AppData\LocalLow\...`) | Documented by third parties; checkable on a Windows machine at hand |
+| macOS | `Library/Logs/Wizards Of The Coast/MTGA/Player.log` | Documented by third parties, not verified |
+| Linux, Steam | `.local/share/Steam/steamapps/compatdata/2141910/pfx/drive_c/users/steamuser/<arena>` | **Verified** on 2026-12-02, Fedora, Steam/Proton |
+| Linux, Steam (older layout) | `.steam/steam/steamapps/compatdata/2141910/pfx/drive_c/users/steamuser/<arena>` | Documented; on the machine above, `~/.steam` links into `~/.local/share/Steam` |
+| Linux, Steam Flatpak | `.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/compatdata/2141910/pfx/drive_c/users/steamuser/<arena>` | Not verified; follows from Flatpak's layout |
+| Linux, Lutris | `Games/mtg-arena/drive_c/users/<user>/<arena>` | Documented by third parties, not verified |
+
+`2141910` is Arena's Steam app id. Steam keeps a game's prefix in the library it is installed
+in, so a library on another disk puts the log elsewhere; so do Bottles and hand-made prefixes.
+Probe the known locations, then always offer a manual path setting as a fallback (see "Locating
+the log" in [architecture.md](architecture.md)).
 
 The log is rotated per session: on launch, the previous `Player.log` becomes `Player-prev.log`
 and a new one starts. Only one generation is kept, so a restart destroys the session before

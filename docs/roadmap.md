@@ -24,6 +24,8 @@ The minimum that is actually a product. Without the diff there is no product at 
 
 - [ ] Locate the log (`ILogLocator`, per-platform probing + manual override in configuration)
 - [x] Read the log (`ILogSource`, `FileShare.ReadWrite`)
+- [ ] Read `Player-prev.log` before `Player.log`, so saves from a session the tool missed are
+      not lost when Arena rotates the log
 - [ ] Watch the log for new saves (watcher with polling fallback)
 - [x] Extract deck update entries and parse them into a deck model
 - [x] Write deterministic plain-text snapshots, one file per deck, cards stored by Arena id

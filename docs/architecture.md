@@ -127,7 +127,9 @@ request's `Summary`. So:
 - The commit is dated with that instant, author and committer alike, not with the clock at
   import time.
 - A save no newer than the last commit touching that deck's file is skipped: it is already in
-  the history.
+  the history. Git keeps whole seconds while Arena's dates carry a fraction, so both are
+  compared as whole seconds, and a save in the same second as that commit counts as already
+  there. Two saves within one second can only be a double click.
 
 Reading the same log twice then changes nothing, and the history's timeline is Arena's own.
 
@@ -153,8 +155,11 @@ The clock fallback is the one exception. On a first import of an old log, a save
 is dated now, and every later save of that deck in the same log is then older than it and gets
 skipped. That is accepted for now: no save without `LastUpdated` has been seen yet.
 
-On first run the repository does not exist: initialise it, write every deck, and commit the lot
-as a single initial import. Everything after that is incremental.
+On first run the repository does not exist, and the writer initialises it. After that, a first
+import is like any other: each save in the log becomes its own commit, dated by its
+`LastUpdated`, so an old log replays the decks' history one save at a time. There is no single
+initial commit. It could carry only one date, so every save in it would look as if it had been
+made at import time, and v2 would attribute every earlier match to the wrong version.
 
 One branch. No remote is configured by default — this is local, private history, and the deck
 list plus its timestamps says a fair amount about what someone plays and when. It is a plain git

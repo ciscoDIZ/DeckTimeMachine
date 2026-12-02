@@ -2,9 +2,10 @@
 
 ## Where the project is
 
-Step 0 is done: real log fragments are captured and kept as test fixtures. The core can parse a
-deck save out of a log entry and commit it as a snapshot, but nothing reads a real log yet, and
-there is no application.
+Step 0 is done: real log fragments are captured and kept as test fixtures. The core can read
+Player.log while Arena holds it open, parse each deck save out of it, and commit the saves its
+history does not have yet, each dated when it was made in Arena. Nothing locates the log or
+watches it yet, the commit messages do not say what changed, and there is no application.
 
 ## Step 0 — capture real logs (done)
 
@@ -22,11 +23,13 @@ stay out of the repository — they are large and carry account identifiers.
 The minimum that is actually a product. Without the diff there is no product at all.
 
 - [ ] Locate the log (`ILogLocator`, per-platform probing + manual override in configuration)
-- [ ] Read the log (`ILogSource`, `FileShare.ReadWrite`, watcher with polling fallback)
+- [x] Read the log (`ILogSource`, `FileShare.ReadWrite`)
+- [ ] Watch the log for new saves (watcher with polling fallback)
 - [x] Extract deck update entries and parse them into a deck model
 - [x] Write deterministic plain-text snapshots, one file per deck, cards stored by Arena id
 - [ ] Build the card index from Scryfall bulk data, to show ids as names
-- [ ] Commit each save, with a message generated from the diff
+- [x] Commit each save not yet in the history, dated by Arena's `LastUpdated`
+- [ ] Generate each commit's message from the diff (needs the card index)
 - [ ] List the versions of a deck
 - [ ] Show the diff between two versions — the primary way back, since applying a couple of
       changes by hand keeps the same deck and one continuous history

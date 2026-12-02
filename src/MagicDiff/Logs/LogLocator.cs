@@ -7,10 +7,3 @@ public class LogLocator(string? configuredPath, string home, LogPlatform platfor
         throw new NotImplementedException();
     }
 }
-
-public enum LogPlatform
-{
-    Windows,
-    MacOs,
-    Linux
-}

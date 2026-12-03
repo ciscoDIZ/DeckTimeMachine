@@ -39,6 +39,7 @@ The minimum that is actually a product. Without the diff there is no product at 
       changes by hand keeps the same deck and one continuous history
 - [ ] Copy an old version to the clipboard in Arena's import format — the blunt rollback, for
       when a deck has drifted too far to patch by hand
+- [ ] CLI `import`: find the log, read the session before and this one, commit what is new
 - [ ] CLI covering all of the above
 
 Explicitly **not** in v1: mana curve sorting, any GUI, any card metadata beyond what a decklist

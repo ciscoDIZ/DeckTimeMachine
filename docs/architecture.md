@@ -101,7 +101,10 @@ Out of reach of probing, and left to the configured path: Steam libraries on ano
 The locator finds `Player.log` alone. Its rotated sibling, `Player-prev.log`, holds the session
 before (see [player-log.md](player-log.md#the-log-file)), and saves made while the tool was not
 running survive only there. Reading it before `Player.log` costs nothing, since saves already
-in the history are skipped, but that belongs to whoever reads the log, not to the locator.
+in the history are skipped. That rule is not the locator's: a small function in the core takes
+the located `Player.log` and returns the files to read, in order — `Player-prev.log` first when
+it exists beside it, then `Player.log`. It sits in the core, with tests, because every interface
+needs it (see "The CLI, and every interface after it").
 
 ### The repository: where it lives and how it is organised
 
@@ -112,10 +115,12 @@ directory, taking the history with it.
 | OS | Default location |
 | --- | --- |
 | Linux | `~/.local/share/DeckTimeMachine/decks/` |
-| Windows | `%APPDATA%\DeckTimeMachine\decks\` |
+| Windows | `%LOCALAPPDATA%\DeckTimeMachine\decks\` |
 | macOS | `~/Library/Application Support/DeckTimeMachine/decks/` |
 
-`Environment.SpecialFolder.ApplicationData` resolves all three. The path is overridable in
+`Environment.SpecialFolder.LocalApplicationData` resolves all three. `ApplicationData` looks like
+the obvious choice and is not: on Linux and macOS .NET maps it to `~/.config`, and on Windows to
+the roaming profile, which is no place for a git repository. The path is overridable in
 configuration, because some users will want the history inside a synced or backed-up directory.
 
 **One repository, one file per deck** — not one repository per deck. Per-deck history is not
@@ -366,6 +371,41 @@ produce events that reach it. A polling fallback — compare size and mtime ever
 is cheap and removes a failure mode that would otherwise be very hard for a user to diagnose.
 
 Reads open the log with `FileShare.ReadWrite`, because Arena holds the file open while running.
+
+### The CLI, and every interface after it
+
+The CLI and the desktop UI are both consumers of the core, side by side. The UI never runs the
+CLI and reads its output: any change to a printed line would break it, and errors would arrive
+as text instead of typed exceptions. So the rule for any interface is that it only translates —
+arguments or clicks into calls on the core, results into text or windows. Anything else it
+would do is logic, and logic goes in the core, where it has tests and the next interface gets
+it for free.
+
+That keeps the CLI thin enough to go without tests of its own: what it could get wrong lives in
+the core. It is checked by running it against a real log.
+
+Arguments are read with **System.CommandLine**, Microsoft's parser. Two options could be read by
+hand, but the CLI will grow to at least four commands (`import`, `list`, `diff`, `export`), and
+the library brings `--help`, validation and error messages that would otherwise be written and
+kept up by hand.
+
+The first command is `import`:
+
+```
+dtm import [--log <path>] [--repo <path>]
+```
+
+1. **Find the log.** `--log` is the locator's configured path, until a configuration file exists
+   to hold it. Nothing found exits with code 1 and says how to pass `--log`.
+2. **Read the session before, then this one:** `Player-prev.log`, when it exists, then
+   `Player.log`, in the order the core gives (see "Locating the log").
+3. **Import** each into the repository. `--repo` overrides the default location (see "The
+   repository: where it lives and how it is organised"); it is also how a first run against a
+   real log is tried without touching the real history.
+4. **Report** how many commits each file produced, and exit with 0.
+
+A `--log` that names no file fails where the log is read, with `FileNotFoundException`. The CLI
+reports it with the path as the user wrote it, and exits with code 1.
 
 ### Testing: xUnit, and nothing else
 

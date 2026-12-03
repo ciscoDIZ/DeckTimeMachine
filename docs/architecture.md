@@ -119,8 +119,8 @@ directory, taking the history with it.
 | macOS | `~/Library/Application Support/DeckTimeMachine/decks/` |
 
 `Environment.SpecialFolder.LocalApplicationData` resolves all three. `ApplicationData` looks like
-the obvious choice and is not: on Linux and macOS .NET maps it to `~/.config`, and on Windows to
-the roaming profile, which is no place for a git repository. The path is overridable in
+the obvious choice and is not: on Linux .NET maps it to `~/.config`, and on Windows to the
+roaming profile, which is no place for a git repository. The path is overridable in
 configuration, because some users will want the history inside a synced or backed-up directory.
 
 **One repository, one file per deck** — not one repository per deck. Per-deck history is not

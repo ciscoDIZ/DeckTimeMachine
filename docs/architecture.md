@@ -55,8 +55,10 @@ Five stages, each replaceable in isolation:
    with strings alone; the snapshot writer puts that text at `{deck_id}.txt` in the repository.
 5. **Commit.** One save in Arena, one commit. Each save logs a `DeckUpsertDeckV3` entry carrying
    the whole deck — observed on a real client, see [player-log.md](player-log.md). The other
-   source is the full dump of every deck at login (`StartHook`), which seeds the initial import;
-   re-reading it on every launch is harmless, because a commit only happens when the tree
+   source is the dump of every deck at login (`StartHook`), which is to seed the initial import.
+   Many of its responses carry no cards (see
+   [player-log.md](player-log.md#what-changed-by-december-2026)), and those have to be skipped.
+   Re-reading it on every launch is harmless, because a commit only happens when the tree
    differs.
 
 ## Decisions
@@ -101,10 +103,12 @@ Out of reach of probing, and left to the configured path: Steam libraries on ano
 The locator finds `Player.log` alone. Its rotated sibling, `Player-prev.log`, holds the session
 before (see [player-log.md](player-log.md#the-log-file)), and saves made while the tool was not
 running survive only there. Reading it before `Player.log` costs nothing, since saves already
-in the history are skipped. That rule is not the locator's: a small function in the core takes
-the located `Player.log` and returns the files to read, in order — `Player-prev.log` first when
-it exists beside it, then `Player.log`. It sits in the core, with tests, because every interface
-needs it (see "The CLI, and every interface after it").
+in the history are skipped. That rule is not the locator's: `LogFiles.InReadingOrder` takes the
+path of the log and returns the files to read, in order — `Player-prev.log` first when it exists
+beside it, then the log itself, whatever its name, since `--log` can name a copy. A log that does
+not exist is returned alone, so it fails where it is read and the session before is not imported
+on the way to the error. It sits in the core, with tests, because every interface needs it (see
+"The CLI, and every interface after it").
 
 ### The repository: where it lives and how it is organised
 
@@ -432,8 +436,10 @@ dtm import [--log <path>] [--repo <path>]
    real log is tried without touching the real history.
 4. **Report** how many commits each file produced, and exit with 0.
 
-A `--log` that names no file fails where the log is read, with `FileNotFoundException`. The CLI
-reports it with the path as the user wrote it, and exits with code 1.
+A `--log` that names no file fails where the log is read, with `FileNotFoundException`, or with
+`DirectoryNotFoundException` when its folder does not exist either. The second does not derive
+from the first, so the CLI catches both, reports the path as the user wrote it, and exits with
+code 1.
 
 ### Testing: xUnit, and nothing else
 

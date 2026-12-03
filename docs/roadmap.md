@@ -3,10 +3,11 @@
 ## Where the project is
 
 Step 0 is done: real log fragments are captured and kept as test fixtures. The core can find
-Player.log, at a path it is given or where each platform keeps it, read it while Arena holds it
-open, parse each deck save out of it, and commit the saves its history does not have yet, each
-dated when it was made in Arena. Nothing watches the log yet, there is no configuration to hold
-a manual path, the commit messages do not say what changed, and there is no application.
+Player.log, at a path it is given or where each platform keeps it, tell which files to read and
+in what order, read them while Arena holds them open, parse each deck save out of them, and
+commit the saves its history does not have yet, each dated when it was made in Arena. Nothing
+watches the log yet, there is no configuration to hold a manual path, and the commit messages do
+not say what changed. The `dtm` command line exists, but its `import` only prints its arguments.
 
 ## Step 0 — capture real logs (done)
 

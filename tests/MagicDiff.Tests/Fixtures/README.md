@@ -4,13 +4,15 @@ Real fragments of `Player.log`, captured from a running client. Invented fixture
 accepted here: a parser is only trustworthy against bytes the game actually produced.
 
 **Provenance.** MTG Arena on Linux (Steam/Proton, app id 2141910), Unity build `6000.3.14f1`,
-captured 2026-09-07 with **Detailed Logs (Plugin Support)** enabled. Neither file contains
+captured with **Detailed Logs (Plugin Support)** enabled: `deck-import-v3.log` on 2026-12-03, the
+others on 2026-09-07. No file contains
 account identifiers — the payloads were checked for e-mail addresses and for `playerId`,
 `accountId`, `userId`, `personaId`, `screenName` and `displayName` fields, and have none.
 
 | File | Contents |
 | --- | --- |
 | `deck-upsert-v3.log` | **Verbatim, unmodified.** Lines 160-168 of a session in which one deck was edited and saved. |
+| `deck-import-v3.log` | **Verbatim, unmodified.** Lines 267-271 of a session in which one deck was imported from the clipboard. |
 | `start-hook-trimmed.log` | A real `StartHook` response, **reduced by deletion only**. |
 
 ## `deck-upsert-v3.log`
@@ -24,6 +26,14 @@ The edit it captures is `-1 Shore Up`, taking the mainboard from 61 cards to 60.
 
 Note that `request` is a **string containing JSON**, not an object. It has to be deserialised
 twice. This fixture exists mostly to keep that from regressing.
+
+## `deck-import-v3.log`
+
+The save Arena emits by itself when a deck is imported, with the `Client.SceneChange` before it.
+Two things set it apart from an edit: `ActionType` is `"Imported"`, and `LastUpdated` ends in `Z`
+instead of a numeric offset.
+
+The imported list asked for `4 Reanimate (MAR) 20`; the save holds three printings of the card.
 
 ## `start-hook-trimmed.log`
 

@@ -111,7 +111,7 @@ that shows it.
 - **Does importing produce a new `deck_id`?** Answered on 2026-12-03: yes, and the save says
   `"Imported"` without saying from what (see [player-log.md](player-log.md#importing-a-deck)).
   It forks by default, which is what going back to an old plan wants; `link` is for the rest.
-  Still to do: a fixture that shows it.
+  The fixture is `deck-import-v3.log`.
 - **Which source for the card index, Scryfall or Arena's own database?** Arena's needs no
   download and has Arena's set codes, but its schema is private and it must be located. To settle
   it, count how many ids of a real library each one resolves. Either way the index is a small

@@ -50,8 +50,8 @@ public class DeckUpsertParserTests
         // server's echo of the save — all of which the parser has to walk past.
         var save = Assert.Single(saves);
 
-        // The only observed value so far. It is captured rather than assumed because a deletion
-        // is precisely the event where the history matters most.
+        // "Imported" is the other value observed. It is captured rather than assumed because a
+        // deletion is precisely the event where the history matters most.
         Assert.Equal("Updated", save.ActionType);
 
         var deck = save.Deck;
@@ -274,6 +274,35 @@ public class DeckUpsertParserTests
         // A lenient parse accepts a bare time and fills in today's date, silently moving the save
         // to the day the log was read. A timestamp that is not whole is no timestamp at all.
         var line = Without(SaveLine(), "2026-09-07T");
+
+        var save = Assert.Single(DeckUpsertParser.Parse([line]));
+        Assert.Null(save.LastUpdated);
+    }
+
+    [Fact]
+    public void Reads_when_an_imported_deck_was_saved()
+    {
+        // Arena dates an import in UTC and writes the zone as "Z", where an edit carries a numeric
+        // offset. Read as missing, the import would be dated with the clock, and the edits made
+        // before the log was read would look older than it and be skipped.
+        var save = Assert.Single(DeckUpsertParser.Parse(Fixture("deck-import-v3.log")));
+
+        Assert.Equal("Imported", save.ActionType);
+
+        var expected = new DateTimeOffset(2026, 12, 3, 10, 15, 32, TimeSpan.Zero)
+            .AddTicks(7_763_498);
+        Assert.Equal(expected, save.LastUpdated);
+
+        // As above: a parser that converts to the machine's zone still fails here.
+        Assert.Equal(TimeSpan.Zero, save.LastUpdated?.Offset);
+    }
+
+    [Fact]
+    public void A_LastUpdated_without_its_zone_reads_as_missing()
+    {
+        // Without a zone the parse would fall back on the machine's, and the same log would give
+        // different instants on different computers.
+        var line = Without(SaveLine(), "+01:00");
 
         var save = Assert.Single(DeckUpsertParser.Parse([line]));
         Assert.Null(save.LastUpdated);

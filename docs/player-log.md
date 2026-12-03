@@ -386,7 +386,9 @@ The date a deck save is committed with, so its format is pinned down exactly:
 
 - ISO 8601 with a numeric offset: `2026-09-07T10:39:42.576882+01:00`. The offset is the player's
   local one at the time of the save. **On an import it is `Z` instead**:
-  `2026-12-03T10:08:29.3280922Z`. .NET's `zzz` rejects `Z`; `K` accepts both.
+  `2026-12-03T10:08:29.3280922Z`. .NET's `zzz` rejects `Z`. `K` accepts both, but also a date
+  with no zone, the `0001-01-01` sentinel included, so neither is enough alone: `zzz` and a
+  literal `'Z'` are tried as two formats, with `AssumeUniversal`.
 - Double-encoded: the attribute's value is a JSON string holding a quoted timestamp (see
   `StartHook`).
 - **Trailing zeros of the fraction are dropped.** Of 77 values in one session, 65 had seven

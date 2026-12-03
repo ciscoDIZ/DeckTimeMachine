@@ -183,9 +183,10 @@ user happens to own. Treat every field as optional.
 
 `IsNetDeck` is worth a specific warning. It marks decks **distributed by Wizards** — precons and
 curated lists, grouped into folders by `NetDeckFolderId` — and in the sample it was `true` on
-exactly the 93 precons and absent everywhere else. It does **not** mean "imported": a deck
-brought in through Arena's clipboard import is an ordinary player deck and carries no flag at
-all. Clipboard imports are not detectable from the log.
+exactly the 93 precons and absent everywhere else. It does **not** mean "imported": in
+`StartHook`, a deck brought in through Arena's clipboard import is an ordinary player deck and
+carries no flag at all. The import itself does show in the log, when it happens (see "Importing
+a deck").
 
 A few more things worth knowing:
 
@@ -211,6 +212,19 @@ A few more things worth knowing:
 `StartHook` also carries `InventoryInfo` (gold, gems, wildcards, vault progress),
 `CardMetadataInfo`, `DeckLimit` (100 in the sample), `TokenDefinitions` and a dozen other
 fields that are not relevant here.
+
+### What changed by December 2026
+
+*Observed* in ten sessions, 30 November to 3 December 2026. The description above is the
+September one, and is what the fixture holds.
+
+- **`Decks` is now `DecksInternal`**, and each summary's `DeckId` is `DeckIdInternal`
+  (`NetDeckFolderId` became `NetDeckFolderIdInternal`). `DeckUpsertDeckV3` keeps `DeckId`.
+- **`StartHook` is no longer emitted once, and most of its responses carry no cards.** Of 51
+  responses with `DeckSummaries`, only 8 had a non-empty `DecksInternal`. `DecksCacheVersion` and
+  `DeckSummariesCacheVersion` are there too, so the client presumably caches what it already
+  has; that cause is unverified. Anything that seeds from `StartHook` has to skip a response
+  without cards, not read it as an empty library.
 
 ## Deck saves — `DeckUpsertDeckV3`
 
@@ -248,12 +262,40 @@ The inner object has three keys:
 - **`Summary`** — the deck's metadata, with `LastUpdated` already set to the instant of the save.
   It carries **more fields than the `StartHook` summary**: `Mana`, `IsCompanionValid`,
   `IsNetDeck`, `NetDeckFolderId` and `checkInbox`.
-- **`ActionType`** — `"Updated"` in the observed sample. The existence of the field implies other
-  values (a creation, plausibly a deletion); capture it from the start rather than assuming
-  every event is an edit, because a deletion is precisely the case where the history matters.
+- **`ActionType`** — `"Updated"` and `"Imported"` have been observed. There may be others (a
+  deletion, plausibly); capture it rather than assuming every event is an edit, because a
+  deletion is precisely the case where the history matters.
 
 The response is a compact echo of the summary, useful for confirming the save landed but
 carrying no deck contents.
+
+### Not every save is an edit
+
+*Observed, December 2026.* Ten sessions held 49 `DeckUpsertDeckV3`, all `"Updated"`, and only
+three distinct contents. Nearly all the rest came with an `EventSetDeckV3` (47 of them),
+apparently sent when entering an event. They repeat the deck and its `LastUpdated` unchanged.
+
+### Importing a deck
+
+*Observed, December 2026*, by importing two lists from the clipboard. An import emits a
+`DeckUpsertDeckV3` at once, without opening or saving the deck:
+
+- `ActionType` is `"Imported"` and `DeckId` is new. **Nothing says which deck it came from**: the
+  clipboard only carries text. Whether cloning a deck looks the same is untested.
+- `LastUpdated` ends in `Z`, not in a numeric offset (see "Timestamps").
+- `About` and `Name` are accepted, and the name is kept. The list without them (a partial copy,
+  it seems) was named `Imported Deck`.
+- `Format` is chosen by Arena: the list gave none, and one import came out `Timeless` and the
+  other `Historic`. How it chooses is unknown.
+- **The printing is not always kept.** Of 21 lines, 20 came back with the id asked for.
+  `4 Reanimate (MAR) 20` came back as three printings: 2 of `90716` (OTP), 1 of `104871` (MAR)
+  and 1 of `98032` (OMB). It may follow the copies owned, which the log does not show.
+- In one library, imported or cloned decks with a repeated name carry the suffixes `(2)`, `(3)`
+  and `(4)`; no `(1)` exists.
+
+Name, similarity, cover card and format do not recover the origin either. Over 79 decks, two
+decks named alike shared 30 cards of 60, two with unrelated names shared 97 %, and a `(2)` had
+no deck without the suffix.
 
 ### What does *not* produce log traffic
 
@@ -343,7 +385,8 @@ They still differ from key to key, so each one is parsed for what it is, not by 
 The date a deck save is committed with, so its format is pinned down exactly:
 
 - ISO 8601 with a numeric offset: `2026-09-07T10:39:42.576882+01:00`. The offset is the player's
-  local one at the time of the save.
+  local one at the time of the save. **On an import it is `Z` instead**:
+  `2026-12-03T10:08:29.3280922Z`. .NET's `zzz` rejects `Z`; `K` accepts both.
 - Double-encoded: the attribute's value is a JSON string holding a quoted timestamp (see
   `StartHook`).
 - **Trailing zeros of the fraction are dropped.** Of 77 values in one session, 65 had seven
@@ -412,6 +455,17 @@ download the whole file again.
 Split cards come back with both halves in the name — `Sea Gate Restoration // Sea Gate, Reborn`
 — and some Arena-only reprints carry set codes such as `EA1` that exist nowhere in paper. Both
 render fine; whether they *re-import* into Arena cleanly is untested.
+
+### Arena's own card database
+
+*Observed, December 2026.* The client ships one, as SQLite:
+`MTGA_Data/Downloads/Raw/Raw_CardDatabase_<hash>.mtga`, under the game's install folder (267 MB,
+27,724 cards, 1,342 of them tokens). `Cards.GrpId` is the Arena id; `ExpansionCode` and
+`CollectorNumber` are on the same row, and the name is in `Localizations_enUS`, joined by
+`TitleId`. One name can have several rows, some with `<nobr>` tags. A list written from it was
+imported correctly by the client. It is as private and unstable as the log.
+
+Whether it or Scryfall covers more of a real library has not been measured.
 
 ## Expect it to break
 

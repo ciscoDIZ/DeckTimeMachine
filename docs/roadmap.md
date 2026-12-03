@@ -33,12 +33,18 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [x] Write deterministic plain-text snapshots, one file per deck, cards stored by Arena id
 - [ ] Build the card index from Scryfall bulk data, to show ids as names
 - [x] Commit each save not yet in the history, dated by Arena's `LastUpdated`
+- [ ] Accept a `LastUpdated` ending in `Z`, which is how imports write it. Today it is read as no
+      date, so reading the log again can commit the imported version over a newer one
+- [ ] Read `StartHook` under its current names (`DecksInternal`, `DeckIdInternal`), skipping the
+      responses without cards, for the initial import
 - [ ] Generate each commit's message from the diff (needs the card index)
 - [ ] List the versions of a deck
 - [ ] Show the diff between two versions — the primary way back, since applying a couple of
       changes by hand keeps the same deck and one continuous history
 - [ ] Copy an old version to the clipboard in Arena's import format — the blunt rollback, for
       when a deck has drifted too far to patch by hand
+- [ ] `link`: the user states that a reimported deck continues another, and its history follows
+      (see [architecture.md](architecture.md#continuing-a-deck-after-a-revert))
 - [ ] CLI `import`: find the log, read the session before and this one, commit what is new
 - [ ] CLI covering all of the above
 
@@ -80,6 +86,15 @@ saw a number.
 
 Roughly in order of expected value, not committed to:
 
+- **Suggest the link** — when an imported deck has the cards of an exported version, ask whether
+  it continues that deck. Needs the card index.
+- **Odds of assembling the pieces, per turn** — to compare versions of a deck without match
+  noise. The user declares recipes, such as `Entomb + (Reanimate | Persist)`, kept outside the
+  snapshot and applied to every version; several recipes for one goal count as "at least one",
+  never as a sum. It starts as an exact formula over the cards seen. Adding lands and colours
+  (Monte Carlo) comes only if that falls short. Playing the game out is out of scope: the
+  decisions depend on the opponent, and the number would measure the pilot as much as the deck.
+  It must say what it leaves out: mana, card selection and mulligans.
 - **Manual checkpoints** — name a version you want to come back to, stored as a git tag.
 - **Avalonia desktop UI** — once the core logic is solid. Never before.
 - **Richer diff presentation** — additions, removals and quantity changes rendered distinctly.
@@ -93,14 +108,14 @@ Roughly in order of expected value, not committed to:
 To be settled against a real client, not by reasoning — each answer should come with a fixture
 that shows it.
 
-- **Does importing produce a new `deck_id`?** Arena's import creates a new deck rather than
-  overwriting. If the id differs, a clipboard revert forks the history and Deck Time Machine
-  will track the result as a separate deck. Current position: let it fork, and document it.
-  Stitching histories back together by name or list similarity is guesswork, and guessing wrong
-  corrupts the exact thing the user came here to protect.
-  It is also what the main use of a revert wants: going back to an old plan, under the name
-  that version had, as a deck of its own from there on (see
-  [architecture.md](architecture.md#exporting-a-version)).
+- **Does importing produce a new `deck_id`?** Answered on 2026-12-03: yes, and the save says
+  `"Imported"` without saying from what (see [player-log.md](player-log.md#importing-a-deck)).
+  It forks by default, which is what going back to an old plan wants; `link` is for the rest.
+  Still to do: a fixture that shows it.
+- **Which source for the card index, Scryfall or Arena's own database?** Arena's needs no
+  download and has Arena's set codes, but its schema is private and it must be located. To settle
+  it, count how many ids of a real library each one resolves. Either way the index is a small
+  JSON file loaded into a dictionary: a database of our own is more than one lookup by id needs.
 - **Can a match be attributed to a specific deck in the log?** Very likely — 17Lands does deck
   and match correlation — but unverified. The whole of v2 rests on it.
 - **How many games before a percentage is worth showing at all?** Even with the interval

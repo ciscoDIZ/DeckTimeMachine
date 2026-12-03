@@ -307,7 +307,35 @@ Sideboard
 The two examples are the same deck. Apart from `72308`, which Scryfall resolves to Languish,
 the pairings of ids to cards in them are illustrative.
 
-Untested: whether Arena's import accepts the `About` section or only writes it on export.
+Arena's import accepts the `About` section and keeps the name (see
+[player-log.md](player-log.md#importing-a-deck)).
+
+A list copied by selecting it in a terminal can lose lines, so the export puts the text on the
+clipboard itself.
+
+#### Continuing a deck after a revert
+
+An import creates a deck with a new `DeckId`, and nothing in the log ties it to the original. For
+going back to an old plan that is what is wanted; for undoing a change it cuts one history in
+two. Guessing the origin from names or similarity fails on real decks. **The user stating it is
+not guessing**, so that is the way:
+
+```
+dtm link <new> <original>
+```
+
+- **Files are never merged.** Each deck keeps its `{deck_id}.txt`. A file versioned in the same
+  repository records "this deck continues that one, from this commit"; listing and diffing follow
+  the chain. No history is rewritten, and a wrong link is undone by deleting its line.
+- **The original can stay alive.** Writing both decks to one file would interleave their saves,
+  and the importer, which compares dates per file, would skip good ones.
+- **A match belongs to the deck it was played with**; totals add up along the chain.
+
+Later, the tool can suggest the link: it records what it exports and, when an `"Imported"` save
+has the same cards as an exported version, asks. It never links on its own. Cards are compared by
+name and total copies, since an import can change printings; for the same reason a diff groups
+printings of one card when it is shown. Marking the name (`Jeskai [dtm:3f2a]`) would
+work too, and is rejected: it is ugly, and the suggestion does not need it.
 
 ### Match results are attributed by timestamp, not by bookkeeping
 

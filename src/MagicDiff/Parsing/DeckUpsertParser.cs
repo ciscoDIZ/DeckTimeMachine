@@ -43,12 +43,13 @@ public class DeckUpsertParser
                                 .FirstOrDefault(a => a.Name == "LastUpdated")?
                                 .Value;
                             inputDate = inputDate?.Trim('"');
-                            
+
+                            var format = new[] { "yyyy-MM-ddTHH:mm:ss.FFFFFFF'Z'", "yyyy-MM-ddTHH:mm:ss.FFFFFFFzzz" };
                             var parseResult = DateTimeOffset.TryParseExact(
                                 inputDate, 
-                                "yyyy-MM-ddTHH:mm:ss.FFFFFFFzzz", 
+                                format, 
                                 CultureInfo.InvariantCulture, 
-                                DateTimeStyles.None, 
+                                DateTimeStyles.AssumeUniversal, 
                                 out DateTimeOffset lastUpdated
                             );
                             

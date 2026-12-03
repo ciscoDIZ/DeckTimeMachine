@@ -33,7 +33,10 @@ public class SnapshotWriter(string repositoryPath)
         
         void Commit(string message)
         {
-            var signature = new Signature(new Identity("Deck Time Machine", "deck-time-machine@localhost"), savedAt ?? DateTimeOffset.Now);
+            var signature = new Signature(
+                new Identity("Deck Time Machine", "deck-time-machine@localhost"), 
+                savedAt ?? DateTimeOffset.Now
+            );
             repository.Commit(message, signature, signature);
         }
     }

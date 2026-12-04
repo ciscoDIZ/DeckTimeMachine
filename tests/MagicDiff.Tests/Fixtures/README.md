@@ -1,7 +1,8 @@
 # Fixtures
 
-Real fragments of `Player.log`, captured from a running client. Invented fixtures are not
-accepted here: a parser is only trustworthy against bytes the game actually produced.
+Real fragments of `Player.log`, captured from a running client, and of Scryfall's bulk data.
+Invented fixtures are not accepted here: a parser is only trustworthy against bytes its source
+actually produced.
 
 **Provenance.** MTG Arena on Linux (Steam/Proton, app id 2141910), Unity build `6000.3.14f1`,
 captured with **Detailed Logs (Plugin Support)** enabled: `deck-import-v3.log` on 2026-12-03, the
@@ -14,6 +15,7 @@ account identifiers — the payloads were checked for e-mail addresses and for `
 | `deck-upsert-v3.log` | **Verbatim, unmodified.** Lines 160-168 of a session in which one deck was edited and saved. |
 | `deck-import-v3.log` | **Verbatim, unmodified.** Lines 267-271 of a session in which one deck was imported from the clipboard. |
 | `start-hook-trimmed.log` | A real `StartHook` response, **reduced by deletion only**. |
+| `scryfall-default-cards-sample.jsonl` | 12 whole lines of Scryfall's `default_cards` bulk file, **verbatim, in their original order**. |
 
 ## `deck-upsert-v3.log`
 
@@ -67,3 +69,31 @@ deck-completion cost feature. That is not on the roadmap: it would also need to 
 the player owns, and the log does not say — see [docs/player-log.md](../../../docs/player-log.md).)
 
 See [docs/player-log.md](../../../docs/player-log.md) for what any of these fields mean.
+
+## `scryfall-default-cards-sample.jsonl`
+
+Downloaded on 2026-12-04 from `default-cards-20261204100628.jsonl.gz`, the file
+`GET https://api.scryfall.com/bulk-data/default_cards` pointed to, with
+`User-Agent: DeckTimeMachine/0.1`. It is not from Arena and holds no account data: card objects
+only. Twelve of the file's 120,279 lines were kept, whole and unmodified, and the rest deleted;
+the original line number of each is given below. The file is stored uncompressed, so the
+fixture can be read in a diff; the real one is gzipped.
+
+| Line | `arena_id` | Card | Why it is here |
+| --- | --- | --- | --- |
+| 2 | — | Fury Sliver (TSP) 157 | No `arena_id`: dropped from the index. |
+| 100 | 69358 | Consecrate // Consume (RNA) 224 | A split card: both halves in `name`. |
+| 613 | 73227 | Skyclave Cleric // Skyclave Basilica (ZNR) 40 | A modal double-faced card. |
+| 8612 | 77571 | Duress (STA) 92 | A Japanese printing: `lang` is `ja`, `name` is still English, `printed_name` is not. |
+| 24831 | 68814 | Doublecast (XANA) 37 | Shares its `arena_id` with line 69513, a different card. |
+| 29284 | 104871 | Reanimate (MAR) 20 | From a real deck in the history; the printing `docs/player-log.md` quotes. |
+| 36130 | 58337 | Siege Rhino (EA1) 16 | Shares its `arena_id` with line 67528, the same card. `EA1` exists only on Arena. |
+| 52517 | 73905 | Thoughtseize (AKR) 127 | From a real deck; `AKR` is a digital-only set. |
+| 67528 | 58337 | Siege Rhino (KTK) 200 | The other printing for 58337. |
+| 69513 | 68814 | Urza's Bauble (ANA) 38 | The other card for 68814. |
+| 78164 | 84803 | Troll of Khazad-dûm (LTR) 111 | From a real deck; a name that is not ASCII. |
+| 87659 | 67082 | City's Blessing (TRIX) 6 | A token, which carries an `arena_id` too. |
+
+Twelve card objects are a test sample, not a republication of Scryfall's data, which its terms
+forbid (see [docs/player-log.md](../../../docs/player-log.md#terms-of-use)). The index built
+from the real file is never committed.

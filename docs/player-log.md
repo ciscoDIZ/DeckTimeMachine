@@ -458,6 +458,24 @@ time of the download. The raw file never reaches the disk.
 (`Languish (JMP) 246`). The index can keep Scryfall's value; upper-casing it is the renderer's
 job.
 
+*Measured on the 2026-12-04 file.* Of its 120,279 cards, 19,830 carry an `arena_id`, and every
+one of the 25 distinct cards in the history's four decks was among them. What the index has to
+be ready for:
+
+- **An `arena_id` is not always unique.** 19,808 distinct ids for 19,830 cards: 22 ids appear
+  twice. In 20 of them it is the same card in two printings, often a promo or an Arena-only set
+  beside the paper one (Siege Rhino in `ea1` and `ktk`); either gives the same name. In 2 the
+  cards differ: 68814 is both Doublecast (`xana`) and Urza's Bauble (`ana`), and 75890 both
+  Encroaching Wastes (`pa1`) and Plains (`ana`). Those are errors in Scryfall's data, and which
+  one Arena means cannot be told from Scryfall alone. The index needs a rule for a repeated id
+  instead of failing on it.
+- **`name` is always English.** 76 cards with an `arena_id` are Japanese printings and 10
+  Phyrexian; their own-language name is in `printed_name`, and `name` is still the English one.
+- **Tokens carry an `arena_id` too**, in sets such as `trix`; so do split and double-faced
+  cards, with both halves in `name`.
+
+A sample of these cases is the fixture `scryfall-default-cards-sample.jsonl`.
+
 The index lives in the app's local data folder (`SpecialFolder.LocalApplicationData`), not in
 the repository: committed, it would go stale with the next set and force a release just to
 update data.

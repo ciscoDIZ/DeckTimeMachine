@@ -431,8 +431,9 @@ cadence.
 `download_uri`, and no single JSON array to download: the file is
 [JSON Lines](https://jsonlines.org/), gzipped, one card object per line. `default_cards` was
 81 MB compressed, at `https://data.scryfall.io/default-cards/default-cards-<timestamp>.jsonl.gz`,
-served as `application/gzip`; a line is about 5 KB. The listing answered a plain
-`User-Agent: DeckTimeMachine/0.1` with `Accept: application/json`.
+served as `application/gzip`; a line is about 5 KB. The listing answered
+`User-Agent: DeckTimeMachine/0.1` with `Accept: application/json`, the headers Scryfall asks
+for (see "Terms of use" below).
 
 None of it needs to be kept. It is read as a stream — a `GZipStream`, then one line at a time,
 each line deserialised on its own — and each card whose `arena_id` is `null` is dropped on the
@@ -493,10 +494,33 @@ names fall under it, wherever they are read from. What applies here:
   not cover needs written approval, and that Wizards may withdraw permission at any time. Tools
   like this one have long relied on it all the same; that is a judgement, not a guarantee.
 
-**Scryfall's own terms are not read yet.** `scryfall.com/docs/api`, where they live, answers
-automated clients with `403 Forbidden`; the API itself does not. To be read in a browser and
-written down here before the index downloads anything: the rules for using Scryfall data, the
-`User-Agent` and `Accept` it asks for, and its rate limits.
+**Scryfall's terms** (read on 2026-12-04, in a browser: the docs answer automated clients with
+`403 Forbidden`, the API does not). Its data is offered free, under the Fan Content Policy, "for
+the primary purpose of creating additional Magic software". The rules, from
+[scryfall.com/docs/api](https://scryfall.com/docs/api),
+[rate-limits](https://scryfall.com/docs/api/rate-limits) and
+[bulk-data](https://scryfall.com/docs/api/bulk-data):
+
+- **No implied endorsement**, and no Scryfall logo. Saying where the data comes from is fine; the
+  README does.
+- **No paywall**: no payment, survey, subscription or sign-up in exchange for the data.
+- **No repackaging, republishing or proxying the data.** The software has to add value of its
+  own. The index is derived from the bulk file and stays on the user's machine; it is never
+  committed or shipped, which keeps it on the right side of that line.
+- **No new games** made from the data.
+- **Every request to `api.scryfall.com` sends a `User-Agent` naming the application and its
+  version**, such as `DeckTimeMachine/0.1`, never one an HTTP library picks, **and an
+  `Accept`**, for which `*/*` is enough.
+- **Rate limits**: 10 requests a second on the endpoints used here. An `HTTP 429` blocks access
+  for 30 seconds and must not be ignored. The files on `*.scryfall.io` have no rate limit.
+- **Cache for at least 24 hours.** Bulk files are rebuilt every 12 to 24 hours, mostly for
+  prices, and the file's URL changes each time, so it is always taken from the listing. Names and
+  other gameplay data change far less: Scryfall suggests once a week or after a set release.
+  The refresh rule above, an unknown card and at most once a day, stays within both.
+- The bulk files hold every card type, tokens, planar cards and joke cards included. Only those
+  with an `arena_id` matter here.
+- The image rules (no cropping, no watermarks, the artist kept) do not apply: the tool shows no
+  images.
 
 ### Arena's own card database
 

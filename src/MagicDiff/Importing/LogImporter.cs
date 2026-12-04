@@ -8,10 +8,10 @@ namespace MagicDiff.Importing;
 /// Reads every deck save out of the log and commits the ones the history does not have yet.
 /// See docs/architecture.md, under "A save is dated by Arena, not by the moment it is read".
 /// </summary>
-public class LogImporter(ILogSource source, SnapshotWriter writer)
+public static class LogImporter
 {
     /// <summary>Returns how many commits were made.</summary>
-    public int Import()
+    public static int Import(ILogSource source, SnapshotWriter writer)
     {
         int commits = 0;
         var deckSaves = DeckUpsertParser.Parse(source.ReadLines());

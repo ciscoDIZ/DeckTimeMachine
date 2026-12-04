@@ -24,7 +24,7 @@ public sealed class LogImporterTests : IDisposable
     }
 
     private int Import(params string[] log) =>
-        new LogImporter(new FakeLogSource(log), new SnapshotWriter(RepositoryPath)).Import();
+        LogImporter.Import(new FakeLogSource(log), new SnapshotWriter(RepositoryPath));
 
     // --- Building saves -------------------------------------------------------------------------
 

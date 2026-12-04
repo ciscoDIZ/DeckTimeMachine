@@ -320,6 +320,19 @@ administrator or root and a visit to the Collection tab to force the data into m
 is deliberately not taken here; the reasoning is in
 [architecture.md](architecture.md#no-elevated-privileges-ever).
 
+*Checked December 2026.* AetherHub's MTGA Assistant (2.9.23, April 2026) still tells a player
+which metagame decks they can build from their collection. It does not read the log for that:
+it is an Overwolf app, and Overwolf's Game Events Provider hands its apps an `inventory_cards`
+update for Arena, documented only as "Card ID + Quantity" (since GEP 180.0), next to
+`inventory_stats` (wildcards, gold, gems, vault), `main_deck_cards`, `sideboard_cards` and
+`scene`. Overwolf does not say where the data comes from. Since the log does not carry it, the
+likely source is the process memory described above; that is an inference, not something
+Overwolf states. Either way it is no route for this project: it is the memory route by another
+name, Overwolf's native client is Windows only and closed, and since 1 November 2026 Overwolf
+approves only apps that use its own monetisation.
+Sources: [the app](https://www.overwolf.com/app/aetherhub-aetherhub_mtga_assistant),
+[Overwolf's GEP for Arena](https://dev.overwolf.com/ow-native/live-game-data-gep/supported-games/magic-the-gathering-arena/).
+
 Navigation itself is logged, as `[UnityCrossThreadLogger]Client.SceneChange` entries naming
 `fromSceneName` and `toSceneName` (`Home`, `DeckListViewer`, `DeckBuilder`, ...). Cheap context
 for knowing what the player is doing, and unrelated to the deck payloads.

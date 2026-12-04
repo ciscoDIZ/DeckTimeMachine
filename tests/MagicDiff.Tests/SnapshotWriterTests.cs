@@ -51,16 +51,23 @@ public sealed class SnapshotWriterTests : IDisposable
         return repo.Diff.Compare<TreeChanges>(parentTree, latest.Tree).Select(c => c.Path).ToList();
     });
 
+    /// <summary>
+    /// Git writes its object files read-only, and Windows refuses to delete a read-only file.
+    /// </summary>
     public void Dispose()
     {
         if (!Directory.Exists(_root)) return;
 
-        // Git writes its object files read-only, and on Windows a read-only file cannot be deleted.
-        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
+        MakeEveryFileWritable();
         Directory.Delete(_root, recursive: true);
+
+        void MakeEveryFileWritable()
+        {
+            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
     }
 
     // --- The file -------------------------------------------------------------------------------
@@ -69,21 +76,19 @@ public sealed class SnapshotWriterTests : IDisposable
     public void Writes_the_rendered_snapshot_to_a_file_named_by_the_deck_id()
     {
         var deck = Jeskai(Card(72308, 4));
+        var renderedBytes = System.Text.Encoding.UTF8.GetBytes(SnapshotFormat.Render(deck));
 
         new SnapshotWriter(RepositoryPath).Save(deck);
 
-        // Compared as bytes, not as text: a writer that changed the line endings or added a BOM on
-        // the way to the disk would undo what SnapshotFormat guarantees.
-        Assert.Equal(
-            System.Text.Encoding.UTF8.GetBytes(SnapshotFormat.Render(deck)),
-            File.ReadAllBytes(SnapshotPath(JeskaiId)));
+        Assert.Equal(renderedBytes, File.ReadAllBytes(SnapshotPath(JeskaiId)));
     }
 
     [Fact]
     public void Creates_the_repository_on_the_first_save()
     {
-        // On a first run neither the directory nor the repository exists yet.
-        new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)));
+        var firstRun = new SnapshotWriter(RepositoryPath);
+
+        firstRun.Save(Jeskai(Card(72308, 4)));
 
         Assert.True(Repository.IsValid(RepositoryPath));
     }
@@ -93,7 +98,9 @@ public sealed class SnapshotWriterTests : IDisposable
     [Fact]
     public void Commits_a_deck_saved_for_the_first_time()
     {
-        var committed = new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)));
+        var writer = new SnapshotWriter(RepositoryPath);
+
+        var committed = writer.Save(Jeskai(Card(72308, 4)));
 
         Assert.True(committed);
         Assert.Equal(1, CommitCount());
@@ -103,8 +110,6 @@ public sealed class SnapshotWriterTests : IDisposable
     [Fact]
     public void Does_not_commit_a_deck_that_has_not_changed()
     {
-        // Every launch republishes every deck at login. Without this, each launch would add a
-        // commit per deck that records nothing.
         var writer = new SnapshotWriter(RepositoryPath);
         writer.Save(Jeskai(Card(72308, 4)));
 
@@ -117,11 +122,12 @@ public sealed class SnapshotWriterTests : IDisposable
     [Fact]
     public void Does_not_commit_the_same_deck_sent_in_a_different_order()
     {
-        // The snapshot is what decides "unchanged", not the save as Arena sent it.
         var writer = new SnapshotWriter(RepositoryPath);
         writer.Save(Jeskai(Card(72308, 4), Card(86856, 1)));
 
-        Assert.False(writer.Save(Jeskai(Card(86856, 1), Card(72308, 4))));
+        var committed = writer.Save(Jeskai(Card(86856, 1), Card(72308, 4)));
+
+        Assert.False(committed);
     }
 
     [Fact]
@@ -139,10 +145,9 @@ public sealed class SnapshotWriterTests : IDisposable
     [Fact]
     public void A_commit_only_touches_the_deck_that_was_saved()
     {
-        // One repository holds every deck, and a deck's history is the commits that touch its
-        // file. A commit that swept in another deck's file would show up in that deck's history.
         var writer = new SnapshotWriter(RepositoryPath);
         writer.Save(Jeskai(Card(72308, 4)));
+
         writer.Save(Other(Card(70205, 4)));
 
         Assert.Equal([$"{OtherId}.txt"], PathsChangedByLatestCommit());
@@ -151,11 +156,10 @@ public sealed class SnapshotWriterTests : IDisposable
     [Fact]
     public void Picks_up_an_existing_repository_instead_of_starting_over()
     {
-        // The app is restarted all the time. A second writer on the same path must continue the
-        // history the first one left.
         new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)));
+        var restarted = new SnapshotWriter(RepositoryPath);
 
-        new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 3)));
+        restarted.Save(Jeskai(Card(72308, 3)));
 
         Assert.Equal(2, CommitCount());
     }
@@ -165,10 +169,9 @@ public sealed class SnapshotWriterTests : IDisposable
     [Fact]
     public void Signs_commits_with_the_tool_identity()
     {
-        // LibGit2Sharp does not fall back to the user's git configuration, and a user with no git
-        // configured at all must still get a history. The identity is fixed, and it also marks in
-        // `git log` which commits the tool wrote.
-        new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)));
+        var writer = new SnapshotWriter(RepositoryPath);
+
+        writer.Save(Jeskai(Card(72308, 4)));
 
         var (author, committer) = InRepository(repo => (repo.Head.Tip.Author.Name, repo.Head.Tip.Committer.Name));
         Assert.Equal("Deck Time Machine", author);
@@ -191,29 +194,24 @@ public sealed class SnapshotWriterTests : IDisposable
     [Fact]
     public void Dates_the_commit_with_when_the_deck_was_saved()
     {
-        // The log is read again on every run. Dated by the clock, the same save would land at a
-        // different time on each import, and a match in v2 would go to whichever version happened
-        // to be imported last rather than the one that was live when it was played.
-        new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)), SavedInArena);
+        var writer = new SnapshotWriter(RepositoryPath);
+
+        writer.Save(Jeskai(Card(72308, 4)), SavedInArena);
 
         var (author, committer) = LatestCommitDates();
         Assert.Equal(ToTheSecond(SavedInArena), author);
         Assert.Equal(ToTheSecond(SavedInArena), committer);
-
-        // Equality above compares instants only. A commit converted to UTC or to the machine's
-        // zone would pass it, and `git log` would show the player a time they never saw.
-        Assert.Equal(TimeSpan.FromHours(1), author.Offset);
-        Assert.Equal(TimeSpan.FromHours(1), committer.Offset);
+        Assert.Equal(SavedInArena.Offset, author.Offset);
+        Assert.Equal(SavedInArena.Offset, committer.Offset);
     }
 
     [Fact]
     public void Without_a_save_date_the_commit_is_dated_now()
     {
-        // A save whose LastUpdated is missing or unreadable is still worth keeping. Once
-        // committed, the date stays in git and does not move when the log is read again.
+        var writer = new SnapshotWriter(RepositoryPath);
         var before = ToTheSecond(DateTimeOffset.UtcNow);
 
-        new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)), savedAt: null);
+        writer.Save(Jeskai(Card(72308, 4)), savedAt: null);
 
         var after = DateTimeOffset.UtcNow;
         var (author, committer) = LatestCommitDates();
@@ -224,8 +222,6 @@ public sealed class SnapshotWriterTests : IDisposable
     [Fact]
     public void The_save_date_stays_out_of_the_snapshot()
     {
-        // The date belongs to the commit. In the file it would make every save of an unchanged
-        // deck look like a change, and every diff carry a line of noise.
         var writer = new SnapshotWriter(RepositoryPath);
         writer.Save(Jeskai(Card(72308, 4)), SavedInArena);
 

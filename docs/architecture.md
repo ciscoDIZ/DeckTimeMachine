@@ -113,8 +113,8 @@ files to read, in order — `Player-prev.log` first when it exists beside it, th
 whatever its name, since `--log` can name a copy. A bare name is relative to the current
 directory, and the session before is looked for there too; anywhere else, it would be skipped
 without a word. A log that does not exist is returned alone, so it fails where it is read and
-the session before is not imported on the way to the error. It sits in the core, with tests, because every interface needs it (see
-"The CLI, and every interface after it").
+the session before is not imported on the way to the error. It sits in the core, with tests,
+because every interface needs it (see "The CLI, and every interface after it").
 
 ### The repository: where it lives and how it is organised
 
@@ -136,7 +136,9 @@ configuration, because some users will want the history inside a synced or backe
 **One repository, one file per deck** — not one repository per deck. Per-deck history is not
 lost by sharing a repo: git filters by path, so `repo.Commits.QueryBy(path)` is the history of
 a single deck. A shared repo additionally gives a global timeline and a single thing to back up,
-where 78 repositories would cost more in `.git` overhead than the data itself.
+where 78 repositories would cost more in `.git` overhead than the data itself. A commit stages
+only the file of the deck it saves: one that swept in another deck's file would show up in that
+deck's history.
 
 Only the player's own decks are committed. Arena's preconstructed decks arrive in the same
 payload and outnumber them, but they never change, are not the user's, and carry untranslated
@@ -167,7 +169,8 @@ request's `Summary`. So:
 - The parser reads `LastUpdated` into the save. It is optional, like every field but `DeckId`
   and `Name` (see "Required and optional fields in a deck save").
 - The commit is dated with that instant, author and committer alike, not with the clock at
-  import time.
+  import time, and keeps Arena's offset. Converted to UTC or to the machine's zone, `git log`
+  would show the player a time they never saw.
 - A save no newer than the last commit touching that deck's file is skipped: it is already in
   the history. Git keeps whole seconds while Arena's dates carry a fraction, so both are
   compared as whole seconds, and a save in the same second as that commit counts as already
@@ -197,11 +200,13 @@ The clock fallback is the one exception. On a first import of an old log, a save
 is dated now, and every later save of that deck in the same log is then older than it and gets
 skipped. That is accepted for now: no save without `LastUpdated` has been seen yet.
 
-On first run the repository does not exist, and the writer initialises it. After that, a first
-import is like any other: each save in the log becomes its own commit, dated by its
-`LastUpdated`, so an old log replays the decks' history one save at a time. There is no single
-initial commit. It could carry only one date, so every save in it would look as if it had been
-made at import time, and v2 would attribute every earlier match to the wrong version.
+On first run the repository does not exist, and the writer initialises it. On every later run,
+and the app is restarted all the time, it opens the one already there and continues its
+history. A first import is otherwise like any other: each save in the log becomes its own
+commit, dated by its `LastUpdated`, so an old log replays the decks' history one save at a
+time. There is no single initial commit. It could carry only one date, so every save in it would
+look as if it had been made at import time, and v2 would attribute every earlier match to the
+wrong version.
 
 One branch. No remote is configured by default — this is local, private history, and the deck
 list plus its timestamps says a fair amount about what someone plays and when. It is a plain git
@@ -270,7 +275,8 @@ step removed: Arena ids are public, and Scryfall resolves any of them at `/cards
   platform. `Environment.NewLine` is `\r\n` on Windows: using it would give the same deck two
   different files depending on where it was saved, and every line would show as changed. Without
   the final newline, git reports `\ No newline at end of file`, and the last line shows as
-  changed whenever a card is added after it.
+  changed whenever a card is added after it. The writer puts those bytes on disk unchanged: one
+  that converted line endings or added a BOM on the way would undo what the format guarantees.
 
 The `Name:` line is load-bearing, not decoration. Files are named by Arena's `DeckId`, which is
 a UUID: it survives renaming a deck, which is exactly what is wanted, but it tells a human

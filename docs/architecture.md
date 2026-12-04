@@ -255,16 +255,22 @@ step removed: Arena ids are public, and Scryfall resolves any of them at `/cards
 - **No date.** A timestamp inside the snapshot would change on every save, so every diff would
   contain a spurious line. The date belongs to the commit, which already records it properly.
 - **`Deck` and `Sideboard` sections, both always written, even when empty.** A fixed structure
-  keeps the rendering free of special cases.
-- **Sorted by id, numerically.** Sorting needs to be stable for diffs to stay readable, and an id
-  sorts without any card data. Alphabetical order, and any order by mana value, belong to the
-  views, which have the names.
-- **Repeated card ids are merged**, with their quantities summed. Whether Arena ever sends the
-  same id twice is unverified, but if it does, `2 X` twice instead of `4 X` would make diffs
-  that describe no real change.
+  keeps the rendering free of special cases. Both empty is a real snapshot: a deck just created
+  in Arena is saved before it holds a card.
+- **Sorted by id, numerically.** Arena promises no order in a save: if its order leaked into the
+  file, saving an unchanged deck would make a commit. An id sorts without any card data, and as
+  a number, since as text `100` < `86856` < `9`: sorting the formatted lines would pass with ids
+  of equal length and fail on the first deck that mixes them. Alphabetical order, and any order
+  by mana value, belong to the views, which have the names.
+- **Repeated card ids are merged**, with their quantities summed, within each section. Whether
+  Arena ever sends the same id twice is unverified, but if it does, `2 X` twice instead of `4 X`
+  would make diffs that describe no real change. Two copies in the deck and one in the sideboard
+  is a real build, not a repeated entry, and stays on both sides.
 - **Exact bytes: UTF-8 without a BOM, `\n` line endings, and a final newline**, on every
   platform. `Environment.NewLine` is `\r\n` on Windows: using it would give the same deck two
-  different files depending on where it was saved, and every line would show as changed.
+  different files depending on where it was saved, and every line would show as changed. Without
+  the final newline, git reports `\ No newline at end of file`, and the last line shows as
+  changed whenever a card is added after it.
 
 The `Name:` line is load-bearing, not decoration. Files are named by Arena's `DeckId`, which is
 a UUID: it survives renaming a deck, which is exactly what is wanted, but it tells a human

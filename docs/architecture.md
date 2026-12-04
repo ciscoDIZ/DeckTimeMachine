@@ -408,7 +408,26 @@ the parser's; it writes `Format: unknown` (see the snapshot format above).
 produce events that reach it. A polling fallback — compare size and mtime every few seconds —
 is cheap and removes a failure mode that would otherwise be very hard for a user to diagnose.
 
-Reads open the log with `FileShare.ReadWrite`, because Arena holds the file open while running.
+### Reading a file Arena is writing
+
+`FileLogSource` opens the log with `FileShare.ReadWrite | FileShare.Delete`. Arena holds
+`Player.log` open for writing while it runs, and a reader that does not let others write cannot
+open it at all: `File.ReadLines` fails there. On launch Arena renames the last session's log to
+`Player-prev.log`, and a reader that refused the rename would be what stops it. Windows enforces
+both; Linux and macOS do not, so on those the tests pass either way.
+
+The rest of what it guarantees:
+
+- **A last line without its newline is still a line.** Arena may be halfway through writing when
+  the log is read; dropping that line could drop the save it carries.
+- **`\r\n` is read as a line ending.** Arena on Windows writes CRLF, and a `\r` left at the end
+  of a line would end up inside the JSON the parser reads.
+- **UTF-8.** Card and deck names are not ASCII: "Æther", "Lim-Dûl", "Jötun".
+- **The file is closed as soon as reading stops**, also when the caller stops early, as `First()`
+  does, rather than left to the garbage collector. A handle left open would be held for as long
+  as the app runs.
+- **A missing log is `FileNotFoundException`**, never an empty read. Read as empty, a wrong path
+  would look like a session with no saves, and the user would never know.
 
 ### The CLI, and every interface after it
 

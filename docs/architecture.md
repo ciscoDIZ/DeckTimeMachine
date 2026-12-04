@@ -174,16 +174,21 @@ request's `Summary`. So:
 - A save no newer than the last commit touching that deck's file is skipped: it is already in
   the history. Git keeps whole seconds while Arena's dates carry a fraction, so both are
   compared as whole seconds, and a save in the same second as that commit counts as already
-  there. Two saves within one second can only be a double click.
+  there. Two saves within one second can only be a double click, which sends the same deck
+  twice: decided on 2026-12-01 that nothing worth keeping is lost by skipping the second. That
+  second is the only window: the comparison is of whole instants, not of the seconds field, which
+  within a matching minute would read 10:39:57 as already there against a commit at 10:39:42.
 
 Reading the same log twice then changes nothing, and the history's timeline is Arena's own.
 
-A save without a usable `LastUpdated` is dated with the clock at import time. The attribute
-might be absent, empty, or the `0001-01-01` sentinel. Once committed, that date is in git and
-does not move when the log is read again. While the tool is running it is seconds late; only a
-first import of an old log puts it far off. No other date in the log is a fallback. The marker
-line on each response carries one, but it is written in the client's language and cannot be
-parsed reliably (see "Timestamps" in [player-log.md](player-log.md#timestamps)).
+A save without a usable `LastUpdated` is never skipped as old, since there is nothing to
+compare; the writer still commits it only if the snapshot changed, dated with the clock at
+import time. The attribute might be absent, empty, or the `0001-01-01` sentinel. Once
+committed, that date is in git and does not move when the log is read again. While the tool is
+running it is seconds late; only a first import of an old log puts it far off. No other date in
+the log is a fallback. The marker line on each response carries one, but it is written in the
+client's language and cannot be parsed reliably (see "Timestamps" in
+[player-log.md](player-log.md#timestamps)).
 
 **Commit dates do not follow the history.** A commit is dated when the save was made, not when
 it was imported, so a child can be older than its parent. Importing a deck saved at 10:00 after

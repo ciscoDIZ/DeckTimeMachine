@@ -8,7 +8,8 @@ namespace MagicDiff.Tests;
 
 /// <summary>
 /// The log is faked, the repository is not. The importer's job is deciding which saves reach
-/// git, so every test reads the answer back from a real repository in a fresh directory.
+/// git, so every test reads the answer back from a real repository in a fresh directory. See
+/// docs/architecture.md, under "A save is dated by Arena, not by the moment it is read".
 /// </summary>
 public sealed class LogImporterTests : IDisposable
 {
@@ -41,7 +42,8 @@ public sealed class LogImporterTests : IDisposable
     /// The one real save line from deck-upsert-v3.log, with its date, deck or contents varied.
     /// Unlike the parser's edge cases these are not built by deletion alone: the parser is not
     /// under test here, and a session of several saves needs dates and ids the fixture does not
-    /// hold. Only the values change; the structure is still the bytes Arena wrote.
+    /// hold. Only the values change; the structure is still the bytes Arena wrote. A fragment it
+    /// cannot find fails the test, rather than leaving the line untouched and proving nothing.
     /// </summary>
     private static string SaveLine(
         DateTimeOffset? at = null, Guid? deckId = null, bool withoutFirstCard = false, bool withoutDate = false)
@@ -50,19 +52,17 @@ public sealed class LogImporterTests : IDisposable
             .Single(l => l.StartsWith("[UnityCrossThreadLogger]==> DeckUpsertDeckV3 ", StringComparison.Ordinal));
 
         line = withoutDate
-            ? Replace(line, $$"""
+            ? ReplaceOrFail(line, $$"""
                               ,{\"name\":\"LastUpdated\",\"value\":\"\\\"{{FixtureDate}}\\\"\"}
                               """, "")
-            : Replace(line, FixtureDate,
+            : ReplaceOrFail(line, FixtureDate,
                 (at ?? Saved).ToString("yyyy-MM-ddTHH:mm:ss.FFFFFFFzzz", CultureInfo.InvariantCulture));
-        if (deckId is { } id) line = Replace(line, JeskaiId.ToString(), id.ToString());
-        if (withoutFirstCard) line = Replace(line, FirstCard, "");
+        if (deckId is { } id) line = ReplaceOrFail(line, JeskaiId.ToString(), id.ToString());
+        if (withoutFirstCard) line = ReplaceOrFail(line, FirstCard, "");
         return line;
 
-        static string Replace(string line, string fragment, string with)
+        static string ReplaceOrFail(string line, string fragment, string with)
         {
-            // A fragment that is not there would leave the line untouched, and the test would pass
-            // while proving nothing.
             Assert.Contains(fragment, line);
             return line.Replace(fragment, with);
         }
@@ -91,16 +91,23 @@ public sealed class LogImporterTests : IDisposable
     private string CommittedSnapshot(Guid deckId) =>
         InRepository(repo => ((Blob)repo.Head.Tip[$"{deckId}.txt"].Target).GetContentText());
 
+    /// <summary>
+    /// Git writes its object files read-only, and Windows refuses to delete a read-only file.
+    /// </summary>
     public void Dispose()
     {
         if (!Directory.Exists(_root)) return;
 
-        // Git writes its object files read-only, and on Windows a read-only file cannot be deleted.
-        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
+        MakeEveryFileWritable();
         Directory.Delete(_root, recursive: true);
+
+        void MakeEveryFileWritable()
+        {
+            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
     }
 
     // --- A first read ---------------------------------------------------------------------------
@@ -108,9 +115,13 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void Commits_every_save_in_the_log()
     {
-        var made = Import(
+        string[] twoSaves =
+        [
             SaveLine(at: Saved),
-            SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true));
+            SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true),
+        ];
+
+        var made = Import(twoSaves);
 
         Assert.Equal(2, made);
         Assert.Equal(2, CommitCount());
@@ -119,9 +130,13 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void The_latest_save_is_what_the_history_ends_on()
     {
-        Import(
+        string[] twoSaves =
+        [
             SaveLine(at: Saved),
-            SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true));
+            SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true),
+        ];
+
+        Import(twoSaves);
 
         Assert.DoesNotContain("91482", CommittedSnapshot(JeskaiId));
     }
@@ -129,8 +144,9 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void Ignores_everything_in_the_log_that_is_not_a_save()
     {
-        // The whole fixture: scene changes, Unity chatter and the server's echo around one save.
-        var made = Import(File.ReadLines(Path.Combine("Fixtures", "deck-upsert-v3.log")).ToArray());
+        var wholeFixture = File.ReadLines(Path.Combine("Fixtures", "deck-upsert-v3.log")).ToArray();
+
+        var made = Import(wholeFixture);
 
         Assert.Equal(1, made);
     }
@@ -140,21 +156,14 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void Reading_the_same_log_again_commits_nothing()
     {
-        // The case the whole design is for. After v2 is committed, a re-read meets v1 first, and
-        // v1 differs from what is on disk: without the date check it would be committed again,
-        // and then v2 on top of it, recording a change undone and redone that was made once.
-        //
-        // Both dates carry a fraction, as Arena's always do, while git keeps whole seconds. A
-        // save compared at full precision against its own commit looks newer than it, and would
-        // be committed again.
-        string[] log =
+        string[] v1ThenV2 =
         [
             SaveLine(at: Saved),
             SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true),
         ];
-        Import(log);
+        Import(v1ThenV2);
 
-        var made = Import(log);
+        var made = Import(v1ThenV2);
 
         Assert.Equal(0, made);
         Assert.Equal(2, CommitCount());
@@ -163,13 +172,14 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void Commits_only_the_saves_made_since_the_last_read()
     {
-        // Arena keeps appending to the same Player.log, so the next read starts from the top
-        // again with new saves at the end.
         Import(SaveLine(at: Saved));
-
-        var made = Import(
+        string[] sameLogGrown =
+        [
             SaveLine(at: Saved),
-            SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true));
+            SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true),
+        ];
+
+        var made = Import(sameLogGrown);
 
         Assert.Equal(1, made);
         Assert.Equal(2, CommitCount());
@@ -179,12 +189,10 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void A_save_in_the_same_second_as_the_last_commit_is_already_in_the_history()
     {
-        // Git keeps whole seconds, so this is as fine as the comparison can be. Two saves within
-        // one second can only be a double click, which sends the same deck twice: decided on
-        // 2026-12-01 that nothing worth keeping is lost by skipping the second.
         Import(SaveLine(at: Saved));
+        var doubleClick = SaveLine(at: Saved.AddMilliseconds(100), withoutFirstCard: true);
 
-        var made = Import(SaveLine(at: Saved.AddMilliseconds(100), withoutFirstCard: true));
+        var made = Import(doubleClick);
 
         Assert.Equal(0, made);
     }
@@ -192,12 +200,10 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void A_save_later_in_the_same_minute_as_the_last_commit_is_new()
     {
-        // The second above is the only window a save is skipped in. Seconds compared on their own,
-        // within a matching minute, would also skip this one: 10:39:57 against a commit at
-        // 10:39:42 reads as already there, and a real change made fifteen seconds later is lost.
         Import(SaveLine(at: Saved));
+        var fifteenSecondsLater = SaveLine(at: Saved.AddSeconds(15), withoutFirstCard: true);
 
-        var made = Import(SaveLine(at: Saved.AddSeconds(15), withoutFirstCard: true));
+        var made = Import(fifteenSecondsLater);
 
         Assert.Equal(1, made);
         Assert.DoesNotContain("91482", CommittedSnapshot(JeskaiId));
@@ -208,11 +214,10 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void Each_deck_is_compared_with_its_own_history()
     {
-        // One repository holds every deck. A save is old only relative to the last commit of its
-        // own deck: another deck committed later says nothing about it.
         Import(SaveLine(at: Saved.AddHours(1)));
+        var otherDeckSavedEarlier = SaveLine(at: Saved, deckId: OtherId);
 
-        var made = Import(SaveLine(at: Saved, deckId: OtherId));
+        var made = Import(otherDeckSavedEarlier);
 
         Assert.Equal(1, made);
         Assert.Equal(1, CommitsTouching(OtherId));
@@ -221,18 +226,15 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void Reading_again_after_commits_dated_out_of_order_commits_nothing()
     {
-        // The deck above was committed after another, with an older date: a child older than its
-        // parent. That is routine here, not a corner case. A history walked by date loses track
-        // of such commits, and the deck's saves would look new on every read.
-        string[] log =
+        string[] childOlderThanParent =
         [
             SaveLine(at: Saved.AddHours(1)),
             SaveLine(at: Saved, deckId: OtherId),
             SaveLine(at: Saved.AddMinutes(5), deckId: OtherId, withoutFirstCard: true),
         ];
-        Import(log);
+        Import(childOlderThanParent);
 
-        var made = Import(log);
+        var made = Import(childOlderThanParent);
 
         Assert.Equal(0, made);
         Assert.Equal(3, CommitCount());
@@ -243,11 +245,10 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public void Commits_a_changed_deck_saved_without_a_date()
     {
-        // With nothing to compare against the history, the save goes to the writer, which still
-        // commits only what changed. It is dated with the clock (see SnapshotWriterTests).
         Import(SaveLine(at: Saved));
+        var changedWithoutDate = SaveLine(withoutDate: true, withoutFirstCard: true);
 
-        var made = Import(SaveLine(withoutDate: true, withoutFirstCard: true));
+        var made = Import(changedWithoutDate);
 
         Assert.Equal(1, made);
     }
@@ -256,8 +257,9 @@ public sealed class LogImporterTests : IDisposable
     public void Does_not_commit_an_unchanged_deck_saved_without_a_date()
     {
         Import(SaveLine(at: Saved));
+        var unchangedWithoutDate = SaveLine(withoutDate: true);
 
-        var made = Import(SaveLine(withoutDate: true));
+        var made = Import(unchangedWithoutDate);
 
         Assert.Equal(0, made);
     }

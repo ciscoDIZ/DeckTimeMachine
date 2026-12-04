@@ -1,6 +1,10 @@
 namespace MagicDiff.Logs;
 
-public class LogLocator(string? configuredPath, string home, LogPlatform platform) : ILogLocator
+public class LogLocator(
+    string? configuredPath,
+    string home,
+    LogPlatform platform,
+    string userName) : ILogLocator
 {
    
     public string? Locate()
@@ -19,7 +23,7 @@ public class LogLocator(string? configuredPath, string home, LogPlatform platfor
                 $".local/share/Steam/{steamPrefix}/{windowsCommonPath}/Player.log",
                 $".steam/steam/{steamPrefix}/{windowsCommonPath}/Player.log",
                 $".var/app/com.valvesoftware.Steam/.local/share/Steam/{steamPrefix}/{windowsCommonPath}/Player.log",
-                $"Games/mtg-arena/drive_c/users/{Environment.UserName}/{windowsCommonPath}/Player.log"
+                $"Games/mtg-arena/drive_c/users/{userName}/{windowsCommonPath}/Player.log"
             ],
             LogPlatform.MacOs => ["Library/Logs/Wizards Of The Coast/MTGA/Player.log"],
             _ => throw new ArgumentOutOfRangeException(nameof(platform))

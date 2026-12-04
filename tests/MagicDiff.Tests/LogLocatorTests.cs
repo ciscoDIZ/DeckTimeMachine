@@ -4,7 +4,8 @@ namespace MagicDiff.Tests;
 
 /// <summary>
 /// Each test builds a fake home in a fresh temp directory and puts a Player.log where some install
-/// would. Home and platform are passed in, so every platform's paths are probed from any machine.
+/// would. Home, platform and user name are passed in, so every platform's paths are probed from
+/// any machine, whoever runs the tests.
 /// A passing test proves where the locator looks, not where Arena writes: that is recorded, path
 /// by path, in docs/player-log.md.
 /// </summary>
@@ -37,8 +38,9 @@ public sealed class LogLocatorTests : IDisposable
         return path;
     }
 
+    private const string UserName = "tester";
     private string? Locate(LogPlatform platform, string? configuredPath = null) =>
-        new LogLocator(configuredPath, _home, platform).Locate();
+        new LogLocator(configuredPath, _home, platform, UserName).Locate();
 
     // --- A configured path ----------------------------------------------------------------------
 
@@ -94,7 +96,7 @@ public sealed class LogLocatorTests : IDisposable
     public void Finds_the_log_under_lutris()
     {
         // Lutris names the prefix's user folder after the user running it, unlike Proton.
-        var log = PlaceLog(["Games", "mtg-arena", "drive_c", "users", Environment.UserName, ..Arena]);
+        var log = PlaceLog(["Games", "mtg-arena", "drive_c", "users", UserName, ..Arena]);
 
         Assert.Equal(log, Locate(LogPlatform.Linux));
     }
@@ -104,7 +106,7 @@ public sealed class LogLocatorTests : IDisposable
     {
         // The order in docs/player-log.md is the probing order: Steam first, Lutris last.
         var steam = PlaceLog(UnderSteam(".local", "share", "Steam"));
-        PlaceLog(["Games", "mtg-arena", "drive_c", "users", Environment.UserName, ..Arena]);
+        PlaceLog(["Games", "mtg-arena", "drive_c", "users", UserName, ..Arena]);
 
         Assert.Equal(steam, Locate(LogPlatform.Linux));
     }

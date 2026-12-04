@@ -113,10 +113,11 @@ that shows it.
   `"Imported"` without saying from what (see [player-log.md](player-log.md#importing-a-deck)).
   It forks by default, which is what going back to an old plan wants; `link` is for the rest.
   The fixture is `deck-import-v3.log`.
-- **Which source for the card index, Scryfall or Arena's own database?** Arena's needs no
-  download and has Arena's set codes, but its schema is private and it must be located. To settle
-  it, count how many ids of a real library each one resolves. Either way the index is a small
-  JSON file loaded into a dictionary: a database of our own is more than one lookup by id needs.
+- **Which source for the card index, Scryfall or Arena's own database?** Settled on 2026-12-04:
+  Scryfall (see [player-log.md](player-log.md#arenas-own-card-database)). Still open: how many
+  ids of a real library each one resolves, to know what Arena's set codes would be worth. Either
+  way the index is a small JSON file loaded into a dictionary: a database of our own is more
+  than one lookup by id needs.
 - **Can a match be attributed to a specific deck in the log?** Very likely — 17Lands does deck
   and match correlation — but unverified. The whole of v2 rests on it.
 - **How many games before a percentage is worth showing at all?** Even with the interval

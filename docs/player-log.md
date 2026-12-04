@@ -422,14 +422,27 @@ cadence.
 
 ### Building the index
 
-`GET /bulk-data` lists the available files; the one to take is `default_cards`. It has to be
-that one and not `oracle_cards`: `arena_id` belongs to a *printing*, and `oracle_cards` keeps a
-single printing per card.
+`GET https://api.scryfall.com/bulk-data` lists the available files; the one to take is
+`default_cards`. It has to be that one and not `oracle_cards`: `arena_id` belongs to a
+*printing*, and `oracle_cards` keeps a single printing per card.
 
-The file is hundreds of megabytes, but none of it needs to be kept. It is read as a stream
-(`JsonSerializer.DeserializeAsyncEnumerable`), each entry without an `arena_id` is dropped on
-the fly, and only what a decklist line needs is written out — `arena_id`, `name`, `set`,
-`collector_number` — plus the time of the download. The raw file never reaches the disk.
+*Observed on 2026-12-04.* Each entry of the listing carries `type`, `updated_at`, `name`,
+`description`, `uri`, `compressed_size` and **`jsonl_download_uri`**. There is no
+`download_uri`, and no single JSON array to download: the file is
+[JSON Lines](https://jsonlines.org/), gzipped, one card object per line. `default_cards` was
+81 MB compressed, at `https://data.scryfall.io/default-cards/default-cards-<timestamp>.jsonl.gz`,
+served as `application/gzip`; a line is about 5 KB. The listing answered a plain
+`User-Agent: DeckTimeMachine/0.1` with `Accept: application/json`.
+
+None of it needs to be kept. It is read as a stream — a `GZipStream`, then one line at a time,
+each line deserialised on its own — and each card whose `arena_id` is `null` is dropped on the
+fly. Of the first three lines, only the first, a `Forest` from `blb`, had one. Only what a
+decklist line needs is written out — `arena_id`, `name`, `set`, `collector_number` — plus the
+time of the download. The raw file never reaches the disk.
+
+**`set` comes in lower case** (`blb`), where a decklist line writes it in upper case
+(`Languish (JMP) 246`). The index can keep Scryfall's value; upper-casing it is the renderer's
+job.
 
 The index lives in the app's local data folder (`SpecialFolder.LocalApplicationData`), not in
 the repository: committed, it would go stale with the next set and force a release just to
@@ -461,6 +474,30 @@ Split cards come back with both halves in the name — `Sea Gate Restoration // 
 — and some Arena-only reprints carry set codes such as `EA1` that exist nowhere in paper. Both
 render fine; whether they *re-import* into Arena cleanly is untested.
 
+### Terms of use
+
+**Wizards of the Coast's Fan Content Policy** (read on 2026-12-04; the page says it was last
+updated on 15 November 2017, at
+[company.wizards.com/en/legal/fancontentpolicy](https://company.wizards.com/en/legal/fancontentpolicy))
+covers anything made from Wizards' IP, which it defines to include cards, text and files. Card
+names fall under it, wherever they are read from. What applies here:
+
+- **It must be free**: no payment, subscription or e-mail registration to use it. Donations and
+  ads are allowed if they do not get in the way. MIT and free, the project meets that.
+- **No implied endorsement, and no Wizards logos or trademarks** — the MTG and MTGA logos and the
+  mana symbols among them. Hence the project's name, with no "Magic", "MTG" or "Arena" in it.
+- **A notice is required**, saying the work is unofficial Fan Content permitted under the
+  policy, not approved or endorsed by Wizards, and that portions of the materials are Wizards'
+  property. It is in the README.
+- **Software and tools are not mentioned**, nor Arena or game files. The policy says what it does
+  not cover needs written approval, and that Wizards may withdraw permission at any time. Tools
+  like this one have long relied on it all the same; that is a judgement, not a guarantee.
+
+**Scryfall's own terms are not read yet.** `scryfall.com/docs/api`, where they live, answers
+automated clients with `403 Forbidden`; the API itself does not. To be read in a browser and
+written down here before the index downloads anything: the rules for using Scryfall data, the
+`User-Agent` and `Accept` it asks for, and its rate limits.
+
 ### Arena's own card database
 
 *Observed, December 2026.* The client ships one, as SQLite:
@@ -471,6 +508,13 @@ render fine; whether they *re-import* into Arena cleanly is untested.
 imported correctly by the client. It is as private and unstable as the log.
 
 Whether it or Scryfall covers more of a real library has not been measured.
+
+**The index is built from Scryfall, decided on 2026-12-04.** Arena's database is not offered by
+the client the way the log is (see "No elevated privileges, ever" in
+[architecture.md](architecture.md)), its schema is undocumented and may change with any update,
+its file name changes with a hash, and it sits in the install folder, which would need a locator
+of its own on every platform. Scryfall's API is public and documented. Its one real advantage,
+Arena's own set codes, can be measured once a Scryfall index exists to compare with.
 
 ## Expect it to break
 

@@ -552,7 +552,7 @@ for elevated privileges is not this one.**
 | Avalonia now | It is the right UI choice — but only once the core logic works. UI first would mean debugging bindings instead of the log parser. |
 | Native AOT | Fighting trimming warnings across Avalonia and LibGit2Sharp costs real time and is not what makes this project good. Deferred, not rejected forever. |
 | Shell out to `git` | Fragile output parsing plus an external dependency. |
-| Scryfall in v1 | A network dependency and a cache, in exchange for sorting by mana curve. Not worth it yet. |
+| Card metadata from Scryfall in v1 | Mana values and colours, a network dependency and a cache, in exchange for sorting by mana curve. Not worth it yet. Names, sets and collector numbers are another matter: the card index takes them from Scryfall in v1. |
 | Writing decks back into Arena | Impossible without modifying or automating the client, which is the line this project does not cross. |
 | A generated index file in the deck repo | Proposed to make a directory of UUID-named files browsable. It would be regenerated on every commit, so every commit would touch two files and `git log --stat` would fill with noise — a derived artefact under version control, to solve a problem the `Name:` line already solves. |
 | One repository per deck | 78 `.git` directories to store 78 small text files, and no global timeline. Path-filtered history gives the same per-deck view from one repo. |

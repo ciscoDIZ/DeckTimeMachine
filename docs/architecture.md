@@ -91,11 +91,14 @@ paths, and how sure we are of each, are in [player-log.md](player-log.md#the-log
   the one. An Arena folder without a `Player.log` in it does not count.
 - **Nothing found is `null`**, not an exception: the caller tells the user to set the path.
 
-The home directory and the platform are passed in rather than read from the environment, so the
-tests build a fake home in a temporary directory and probe every platform's paths from any
-machine. Production passes `Environment.GetFolderPath(SpecialFolder.UserProfile)` and the
-platform from `OperatingSystem`. A passing macOS test proves the locator looks where it is told
-to, not that Arena writes there: that is a fact about Arena, settled only on a real Mac.
+The home directory, the platform and the user name are passed in rather than read from the
+environment, so the tests build a fake home in a temporary directory and probe every platform's
+paths from any machine, whoever runs them. The user name is in the Lutris path: Lutris names the
+prefix's user folder after the user running it, where Proton always says `steamuser`. Production
+passes `Environment.GetFolderPath(SpecialFolder.UserProfile)`, the platform from
+`OperatingSystem` and `Environment.UserName`. A passing macOS test proves the locator looks where
+it is told to, not that Arena writes there: that is a fact about Arena, settled only on a real
+Mac.
 
 Out of reach of probing, and left to the configured path: Steam libraries on another disk
 (found only by reading `libraryfolders.vdf`), Bottles, and hand-made Wine prefixes.
@@ -434,7 +437,9 @@ dtm import [--log <path>] [--repo <path>]
 3. **Import** each into the repository. `--repo` overrides the default location (see "The
    repository: where it lives and how it is organised"); it is also how a first run against a
    real log is tried without touching the real history.
-4. **Report** how many commits each file produced, and exit with 0.
+4. **Report** how many commits each file produced, and exit with 0. Without `--repo`, it also
+   says where the history is: the user did not choose that place, and needs it to open the
+   history with `git` or to back it up.
 
 A `--log` that names no file fails where the log is read, with `FileNotFoundException`, or with
 `DirectoryNotFoundException` when its folder does not exist either. The second does not derive

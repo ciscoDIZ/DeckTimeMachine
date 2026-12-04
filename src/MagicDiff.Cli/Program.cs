@@ -46,13 +46,18 @@ int Import(string? log, string? repo)
     {
         foreach (var file in files)
         {
-            LogImporter.Import(new FileLogSource(file), new SnapshotWriter(repoPath));
+            var commits = LogImporter.Import(new FileLogSource(file), new SnapshotWriter(repoPath));
+            Console.WriteLine($"{Path.GetFileName(file)}: {commits} commits");
         }
+        if (repo is null)
+        {
+            Console.WriteLine($"History kept in {repoPath}");
+        }
+        return 0;
     }
     catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
     {
         Console.Error.WriteLine($"Player.log not found at {log}.");
         return 1;
     }
-    return 0;
 }

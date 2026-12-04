@@ -7,7 +7,8 @@ Player.log, at a path it is given or where each platform keeps it, tell which fi
 in what order, read them while Arena holds them open, parse each deck save out of them, and
 commit the saves its history does not have yet, each dated when it was made in Arena. Nothing
 watches the log yet, there is no configuration to hold a manual path, and the commit messages do
-not say what changed. The `dtm` command line exists, but its `import` only prints its arguments.
+not say what changed. `dtm import` does all of that from the command line, and reports how many
+commits each file produced.
 
 ## Step 0 — capture real logs (done)
 
@@ -27,7 +28,7 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [x] Locate the log (`ILogLocator`, per-platform probing, a manual path passed in)
 - [ ] Read the manual log path from configuration
 - [x] Read the log (`ILogSource`, `FileShare.ReadWrite`)
-- [ ] Read `Player-prev.log` before `Player.log`, so saves from a session the tool missed are
+- [x] Read `Player-prev.log` before `Player.log`, so saves from a session the tool missed are
       not lost when Arena rotates the log
 - [ ] Watch the log for new saves (watcher with polling fallback)
 - [x] Extract deck update entries and parse them into a deck model
@@ -45,7 +46,7 @@ The minimum that is actually a product. Without the diff there is no product at 
       when a deck has drifted too far to patch by hand
 - [ ] `link`: the user states that a reimported deck continues another, and its history follows
       (see [architecture.md](architecture.md#continuing-a-deck-after-a-revert))
-- [ ] CLI `import`: find the log, read the session before and this one, commit what is new
+- [x] CLI `import`: find the log, read the session before and this one, commit what is new
 - [ ] CLI covering all of the above
 
 Explicitly **not** in v1: mana curve sorting, any GUI, any card metadata beyond what a decklist

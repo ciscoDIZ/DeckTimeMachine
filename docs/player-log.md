@@ -468,13 +468,46 @@ be ready for:
   cards differ: 68814 is both Doublecast (`xana`) and Urza's Bauble (`ana`), and 75890 both
   Encroaching Wastes (`pa1`) and Plains (`ana`). Those are errors in Scryfall's data, and which
   one Arena means cannot be told from Scryfall alone. The index needs a rule for a repeated id
-  instead of failing on it.
+  instead of failing on it; the rule is below.
 - **`name` is always English.** 76 cards with an `arena_id` are Japanese printings and 10
   Phyrexian; their own-language name is in `printed_name`, and `name` is still the English one.
 - **Tokens carry an `arena_id` too**, in sets such as `trix`; so do split and double-faced
   cards, with both halves in `name`.
 
 A sample of these cases is the fixture `scryfall-default-cards-sample.jsonl`.
+
+**A repeated `arena_id` is resolved by name**, decided on 2026-12-04:
+
+- **Same name on every card that has the id**: one of them is kept. The name is what a diff
+  shows, and it is not in doubt.
+- **Different names**: none is kept, and the id reads as unknown, shown raw. Picking one would
+  risk showing Urza's Bauble in a deck that holds Doublecast, and could flip from one download
+  to the next with the order of the file. A visible gap is better than a wrong name, as with
+  `Format: unknown`.
+
+Which printing to keep when the name agrees and the set does not (Siege Rhino in `EA1` or
+`KTK`) does not matter for a diff. It will for the clipboard export, and is left to it.
+
+### Names are in English
+
+Scryfall serves a card in another language as another printing:
+`GET /cards/{set}/{collector_number}/{lang}`, such as `/cards/mar/20/es`. *Observed on
+2026-12-04*, with Reanimate (MAR) 20:
+
+- The translated name is in **`printed_name`** ("Reanimar"); `name` stays "Reanimate".
+- **The Spanish printing has no `arena_id`.** Only the English one, and Arena's own Japanese
+  printings, carry it. Getting from `104871` to "Reanimar" means joining printings, by
+  `oracle_id`, which both share, or by set and collector number.
+- **Not every card has one.** `/cards/sta/92/es` answers "No card found": Duress was never
+  printed in Spanish in that set. Joining by `oracle_id` covers more, since any Spanish printing
+  of the card will do, but a card that exists only on Arena never has one.
+- `default_cards` holds no other-language printings. `all_cards` does, at 408 MB compressed
+  against 81 MB.
+
+**The index keeps the English `name`, decided on 2026-12-04.** It is what the clipboard export
+needs: Arena accepts a list with Spanish names, but in the experience of the author, who plays
+the client in English partly for that reason, such an import does not work reliably. A
+translated name could be added later as an optional field, for display only, never for export.
 
 The index lives in the app's local data folder (`SpecialFolder.LocalApplicationData`), not in
 the repository: committed, it would go stale with the next set and force a release just to

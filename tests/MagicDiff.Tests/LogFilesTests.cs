@@ -26,12 +26,12 @@ public sealed class LogFilesTests : IDisposable
     [Fact]
     public void The_session_before_is_read_first()
     {
-        // The importer skips a save older than the deck's last commit. Read after Player.log, the
-        // saves of the session before would be lost for every deck saved in both.
         var log = Place("Player.log");
         var previous = Place("Player-prev.log");
 
-        Assert.Equal([previous, log], LogFiles.InReadingOrder(log));
+        var files = LogFiles.InReadingOrder(log);
+
+        Assert.Equal([previous, log], files);
     }
 
     [Fact]
@@ -39,47 +39,51 @@ public sealed class LogFilesTests : IDisposable
     {
         var log = Place("Player.log");
 
-        Assert.Equal([log], LogFiles.InReadingOrder(log));
+        var files = LogFiles.InReadingOrder(log);
+
+        Assert.Equal([log], files);
     }
 
     [Fact]
     public void A_log_that_does_not_exist_is_returned_as_given()
     {
-        // It fails where it is read, with the user's own path in the error (see FileLogSourceTests).
-        // Dropped here, a typo in --log would look like a log with nothing new in it.
-        var log = PathOf("Player.log");
+        var missingLog = PathOf("Player.log");
 
-        Assert.Equal([log], LogFiles.InReadingOrder(log));
+        var files = LogFiles.InReadingOrder(missingLog);
+
+        Assert.Equal([missingLog], files);
     }
 
     [Fact]
     public void The_log_given_is_the_one_read_whatever_its_name()
     {
-        // --log can name a copy. Reading the Player.log beside it instead would import a file the
-        // user did not ask for.
-        Place("Player.log");
+        var logBeside = Place("Player.log");
         var previous = Place("Player-prev.log");
         var copy = Place("copy.log");
 
-        Assert.Equal([previous, copy], LogFiles.InReadingOrder(copy));
+        var files = LogFiles.InReadingOrder(copy);
+
+        Assert.Equal([previous, copy], files);
     }
 
     [Fact]
     public void The_session_before_is_found_when_the_log_is_given_without_its_folder()
     {
-        // A bare name is relative to the current directory. Looked for anywhere else, the session
-        // before would be skipped without a word.
+        const string bareLog = "Player.log";
+        const string barePrevious = "Player-prev.log";
         try
         {
-            File.WriteAllText("Player.log", "");
-            File.WriteAllText("Player-prev.log", "");
+            File.WriteAllText(bareLog, "");
+            File.WriteAllText(barePrevious, "");
 
-            Assert.Equal(["Player-prev.log", "Player.log"], LogFiles.InReadingOrder("Player.log"));
+            var files = LogFiles.InReadingOrder(bareLog);
+
+            Assert.Equal([barePrevious, bareLog], files);
         }
         finally
         {
-            File.Delete("Player.log");
-            File.Delete("Player-prev.log");
+            File.Delete(bareLog);
+            File.Delete(barePrevious);
         }
     }
 
@@ -88,6 +92,8 @@ public sealed class LogFilesTests : IDisposable
     {
         var previous = Place("Player-prev.log");
 
-        Assert.Equal([previous], LogFiles.InReadingOrder(previous));
+        var files = LogFiles.InReadingOrder(previous);
+
+        Assert.Equal([previous], files);
     }
 }

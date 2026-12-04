@@ -105,12 +105,15 @@ Out of reach of probing, and left to the configured path: Steam libraries on ano
 
 The locator finds `Player.log` alone. Its rotated sibling, `Player-prev.log`, holds the session
 before (see [player-log.md](player-log.md#the-log-file)), and saves made while the tool was not
-running survive only there. Reading it before `Player.log` costs nothing, since saves already
-in the history are skipped. That rule is not the locator's: `LogFiles.InReadingOrder` takes the
-path of the log and returns the files to read, in order — `Player-prev.log` first when it exists
-beside it, then the log itself, whatever its name, since `--log` can name a copy. A log that does
-not exist is returned alone, so it fails where it is read and the session before is not imported
-on the way to the error. It sits in the core, with tests, because every interface needs it (see
+running survive only there. Reading it costs nothing, since saves already in the history are
+skipped, but it has to come first: the importer skips a save older than its deck's last commit,
+so read after `Player.log`, the session before would be lost for every deck saved in both. That
+rule is not the locator's: `LogFiles.InReadingOrder` takes the path of the log and returns the
+files to read, in order — `Player-prev.log` first when it exists beside it, then the log itself,
+whatever its name, since `--log` can name a copy. A bare name is relative to the current
+directory, and the session before is looked for there too; anywhere else, it would be skipped
+without a word. A log that does not exist is returned alone, so it fails where it is read and
+the session before is not imported on the way to the error. It sits in the core, with tests, because every interface needs it (see
 "The CLI, and every interface after it").
 
 ### The repository: where it lives and how it is organised

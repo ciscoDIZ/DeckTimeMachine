@@ -502,6 +502,16 @@ No assertion library, no mocking framework. `Assert.Equal` is sufficient, and th
 external dependency is the filesystem, which is covered by the small `ILogSource` seam and a
 hand-written fake.
 
+**Every test is arrange, act, assert**, three blocks split by blank lines and never labelled. The
+act is one line with its result in a variable of its own (`var located = ...`), and a test that
+passes by not throwing says so: `Assert.Null(Record.Exception(...))`. There are no comments
+inside a test. What a comment would explain, a name says instead — `doubleClick`, `withoutZone`
+and `justCreated` are saves, `UnderLutris(UserName)` is a path — and the reason behind a case
+lives here, in [player-log.md](player-log.md) or in the fixtures' README, where each test class
+points in its XML doc. A test that needs a reason not written down yet adds it to the docs, not
+to itself: a comment is read only by whoever opens that test, and goes stale without failing.
+Helpers can carry an XML doc, since a name cannot always say why a helper exists.
+
 FluentAssertions is specifically avoided: it moved to a commercial license at v8, which does
 not belong in an MIT repository. If an assertion library ever becomes genuinely useful,
 Shouldly and AwesomeAssertions are free alternatives.

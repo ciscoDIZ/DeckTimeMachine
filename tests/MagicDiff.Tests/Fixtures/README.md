@@ -22,7 +22,13 @@ One `DeckUpsertDeckV3` round trip — the event this project is built on — sur
 kept deliberately: a parser has to skip it, and a fixture containing only the interesting lines
 would never prove that it does.
 
-The edit it captures is `-1 Shore Up`, taking the mainboard from 61 cards to 60.
+The edit it captures is `-1 Shore Up`, taking the mainboard from 61 cards to 60: 22 distinct
+cards and 60 in all in the main deck, 7 and 15 in the sideboard, in the order Arena sent them.
+The parser keeps that order; sorting is `SnapshotFormat`'s job.
+
+The parser's edge cases are derived from its save line by deletion alone. A request to another
+endpoint is one of them: deleting `Upsert` gives `==> DeckDeckV3 {...}`. A real `GetFormats`
+line should replace it once one has been captured.
 
 Note that `request` is a **string containing JSON**, not an object. It has to be deserialised
 twice. This fixture exists mostly to keep that from regressing.

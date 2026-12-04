@@ -56,6 +56,8 @@ Five stages, each replaceable in isolation:
 5. **Commit.** One save in Arena, one commit. Each save logs a `DeckUpsertDeckV3` entry carrying
    the whole deck — observed on a real client, see [player-log.md](player-log.md). The other
    source is the dump of every deck at login (`StartHook`), which is to seed the initial import.
+   It comes in a different shape and is read on its own, never by the save parser: matched
+   there, every login would replay as a save.
    Many of its responses carry no cards (see
    [player-log.md](player-log.md#what-changed-by-december-2026)), and those have to be skipped.
    Re-reading it on every launch is harmless, because a commit only happens when the tree
@@ -393,7 +395,11 @@ It adds no new legal surface: match results are in the same log, read the same p
 Arena's log is debug output, not an API. It changes between client builds without notice, and
 several third-party parsers have been archived for exactly that reason. The core must fail
 soft: log what it could not understand, skip that entry, keep running. A malformed entry must
-never take down the watcher or corrupt an existing snapshot.
+never take down the watcher or corrupt an existing snapshot. One bad line costs one entry, not
+the rest of the log, and the commonest bad line is not a format change at all: it is a line read
+while Arena is still writing it, cut off halfway through its JSON or right after its `==>`.
+Requests to other endpoints are skipped the same way, by moving on to the next line: every
+launch logs several before the first save.
 
 See [player-log.md](player-log.md) for the format itself.
 
@@ -407,6 +413,11 @@ recovered. A save kept with a gap only loses that one piece of information, and 
 - **Required: `DeckId` and `Name`.** Without the id there is no snapshot file to write to;
   without the name there is nothing to tie that UUID back to a deck a person recognises. A save
   missing either is skipped.
+- **Required too: the `Deck` object and its `MainDeck` key.** Read as empty, a missing main deck
+  would enter the history as the player removing every card, and the next good save as adding
+  them all back. A main deck that is there and empty is kept: a deck just created is saved
+  before it holds a card, and Arena sends the key with an empty list. The `Sideboard` is the
+  other way round: missing, it reads as empty.
 - **Optional: everything else, `Format` included.** The client never lets a player build a deck
   without a format, but that is not the case being guarded against. The case is a client patch
   that renames the attribute or moves it out of `Attributes`. Were `Format` required, that patch

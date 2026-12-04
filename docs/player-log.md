@@ -388,7 +388,10 @@ The date a deck save is committed with, so its format is pinned down exactly:
   local one at the time of the save. **On an import it is `Z` instead**:
   `2026-12-03T10:08:29.3280922Z`. .NET's `zzz` rejects `Z`. `K` accepts both, but also a date
   with no zone, the `0001-01-01` sentinel included, so neither is enough alone: `zzz` and a
-  literal `'Z'` are tried as two formats, with `AssumeUniversal`.
+  literal `'Z'` are tried as two formats, with `AssumeUniversal`. A value missing its date or its
+  zone reads as missing, not as a guess. A lenient parse fills in today's date for a bare time,
+  moving the save to the day the log was read, and the machine's zone for a value with none, so
+  the same log would give different instants on different computers.
 - Double-encoded: the attribute's value is a JSON string holding a quoted timestamp (see
   `StartHook`).
 - **Trailing zeros of the fraction are dropped.** Of 77 values in one session, 65 had seven

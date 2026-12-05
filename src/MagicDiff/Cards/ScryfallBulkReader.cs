@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MagicDiff.Cards;
 
@@ -8,6 +10,27 @@ namespace MagicDiff.Cards;
 /// </summary>
 public static class ScryfallBulkReader
 {
-    public static IEnumerable<CardPrinting> Read(IEnumerable<string> lines, ILogger? logger = null) =>
-        throw new NotImplementedException();
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+    };
+
+    public static IEnumerable<CardPrinting> Read(IEnumerable<string> lines, ILogger? logger = null)
+    {
+        logger ??= NullLogger.Instance;
+        return lines.Select(l =>
+            {
+                try
+                {
+                    return JsonSerializer.Deserialize<CardPrinting>(l, Options);
+                }
+                catch (JsonException e)
+                {
+                    logger.LogWarning(e, "Failed to deserialize {Type}. Payload: {Line}", nameof(CardPrinting), l);
+                    return null;
+                }
+            })
+            .OfType<CardPrinting>()
+            .Where(c => c.ArenaId != 0);
+    }
 }

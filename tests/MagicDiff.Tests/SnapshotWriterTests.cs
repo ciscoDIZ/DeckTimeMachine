@@ -1,3 +1,4 @@
+using System.Text;
 using LibGit2Sharp;
 using MagicDiff.Model;
 using MagicDiff.Snapshots;
@@ -76,7 +77,7 @@ public sealed class SnapshotWriterTests : IDisposable
     public void Writes_the_rendered_snapshot_to_a_file_named_by_the_deck_id()
     {
         var deck = Jeskai(Card(72308, 4));
-        var renderedBytes = System.Text.Encoding.UTF8.GetBytes(SnapshotFormat.Render(deck));
+        var renderedBytes = Encoding.UTF8.GetBytes(SnapshotFormat.Render(deck));
 
         new SnapshotWriter(RepositoryPath).Save(deck);
 

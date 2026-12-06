@@ -513,6 +513,12 @@ The index lives in the app's local data folder (`SpecialFolder.LocalApplicationD
 the repository: committed, it would go stale with the next set and force a release just to
 update data.
 
+What is kept there is the index already built, one printing per id after the rule for repeated
+ids, together with the time of the download. A refresh replaces the whole file; nothing is merged
+into an older one. A file that is missing reads as no index, and so does one that cannot be read,
+such as one cut short by a crash mid-write: either way the next step is a download, the same as
+on a first run, so a broken file costs one download and never stops the tool.
+
 ### When to refresh it
 
 Not on every launch, and not by comparing dates. Scryfall regenerates its bulk files daily,

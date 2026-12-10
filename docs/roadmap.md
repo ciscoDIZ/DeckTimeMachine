@@ -87,6 +87,12 @@ saw a number.
 
 Roughly in order of expected value, not committed to:
 
+- **The history on another machine** — first in line once v1 is closed. A configured remote is
+  cloned on a first run, and fetched before and pushed after each import; with no remote,
+  nothing changes. The rule and its traps are in
+  [architecture.md](architecture.md#the-history-on-another-machine).
+- **A small web view and API** — an idea, not a plan: a separate project, in any language, that
+  reads the history from its remote. The snapshot format would become its contract.
 - **Suggest the link** — when an imported deck has the cards of an exported version, ask whether
   it continues that deck. Needs the card index.
 - **Odds of assembling the pieces, per turn** — to compare versions of a deck without match

@@ -219,6 +219,40 @@ One branch. No remote is configured by default — this is local, private histor
 list plus its timestamps says a fair amount about what someone plays and when. It is a plain git
 repository, so a user who wants a remote can add one; that should be their explicit decision.
 
+#### The history on another machine
+
+*Planned for after v1; decided on 2026-12-10.* Whether a first run starts a history or brings one
+is decided by configuration, never guessed:
+
+| On start | Then |
+| --- | --- |
+| The local repository exists | Open it, as now. |
+| It does not, and a remote is configured | Clone it. |
+| It does not, and no remote is configured | Initialise a new one, as now. |
+
+The remote stays the user's explicit decision: nothing leaves the machine unless one is
+configured. A remote is a place to bring the history from, not a promise of GitHub. It is a
+GitHub repository for now, and could later be an account on a service of this project's own,
+with nothing in this rule changing. Configuration is already needed for the manual log path, so
+the remote goes in the same file.
+
+A clone needs nothing else to carry on. Commits are dated by Arena, and the importer skips any
+save not newer than the deck's last commit, so the first import after a clone picks up where the
+other machine stopped, with no duplicates.
+
+What it has to get right:
+
+- **A clone that fails must not fall back to `init`.** A fresh repository beside the remote one
+  makes two histories with no commit in common, which cannot be merged in any useful way. That
+  run commits nothing and the next one tries again; the saves are still in the log.
+- **Two machines writing one history** need a fetch and an integration before each import, and a
+  push after it. Each commit touches one deck's file, so a conflict needs the same deck edited
+  on both machines with no sync in between.
+- **Authentication.** LibGit2Sharp's native binaries are believed to ship without SSH, which
+  would leave HTTPS with a token, stored safely. To be checked against 0.32 before any design.
+- **Choosing between `init` and `clone` belongs to start-up**, not to writing a snapshot. It moves
+  out of `SnapshotWriter` into a small piece of its own that hands the writer an open repository.
+
 ### Snapshots are deterministic plain text
 
 One file per deck, named `{deck_id}.txt`. Cards are stored by their Arena id, not by name:
@@ -519,7 +553,7 @@ Shouldly and AwesomeAssertions are free alternatives.
 ### No elevated privileges, ever
 
 Deck Time Machine reads a file the user already owns, writes into the user's own data directory,
-and configures no remote. It never needs administrator or `sudo`, and no future feature gets to
+and configures no remote unless the user gives one. It never needs administrator or `sudo`, and no future feature gets to
 change that.
 
 This is worth stating explicitly, because the most obvious missing feature is exactly the one

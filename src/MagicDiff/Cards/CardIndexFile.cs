@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace MagicDiff.Cards;
 
 /// <summary>
@@ -6,7 +8,31 @@ namespace MagicDiff.Cards;
 /// </summary>
 public static class CardIndexFile
 {
-    public static void Save(string path, StoredCardIndex index) => throw new NotImplementedException();
+    public static void Save(string path, StoredCardIndex index)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var file = File.Create(path);
+        var options = new JsonSerializerOptions
+        {
+            WriteIndented = true
+        };
+        
+        JsonSerializer.Serialize(file, index, options);
+    }
 
-    public static StoredCardIndex? Load(string path) => throw new NotImplementedException();
+    public static StoredCardIndex? Load(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+        try
+        {
+            return JsonSerializer.Deserialize<StoredCardIndex>(json: File.ReadAllText(path));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }

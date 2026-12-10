@@ -438,6 +438,8 @@ cadence.
 `GET https://api.scryfall.com/bulk-data` lists the available files; the one to take is
 `default_cards`. It has to be that one and not `oracle_cards`: `arena_id` belongs to a
 *printing*, and `oracle_cards` keeps a single printing per card.
+`GET https://api.scryfall.com/bulk-data/default_cards` answers with that entry alone, so there
+is no listing to search.
 
 *Observed on 2026-12-04.* Each entry of the listing carries `type`, `updated_at`, `name`,
 `description`, `uri`, `compressed_size` and **`jsonl_download_uri`**. There is no

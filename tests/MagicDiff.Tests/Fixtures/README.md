@@ -16,6 +16,7 @@ account identifiers — the payloads were checked for e-mail addresses and for `
 | `deck-import-v3.log` | **Verbatim, unmodified.** Lines 267-271 of a session in which one deck was imported from the clipboard. |
 | `start-hook-trimmed.log` | A real `StartHook` response, **reduced by deletion only**. |
 | `scryfall-default-cards-sample.jsonl` | 12 whole lines of Scryfall's `default_cards` bulk file, **verbatim, in their original order**. |
+| `scryfall-bulk-data-default-cards.json` | The `default_cards` entry of Scryfall's bulk listing, **verbatim, unmodified**. |
 
 ## `deck-upsert-v3.log`
 
@@ -97,3 +98,13 @@ fixture can be read in a diff; the real one is gzipped.
 Twelve card objects are a test sample, not a republication of Scryfall's data, which its terms
 forbid (see [docs/player-log.md](../../../docs/player-log.md#terms-of-use)). The index built
 from the real file is never committed.
+
+## `scryfall-bulk-data-default-cards.json`
+
+The whole answer to `GET https://api.scryfall.com/bulk-data/default_cards` on 2026-12-10, sent
+with `User-Agent: DeckTimeMachine/0.1` and `Accept: application/json`: 515 bytes, no trailing
+newline. It is the listing's entry for one file, not a card, and holds no account data.
+
+Its `jsonl_download_uri` names the 2026-12-10 file, while the twelve lines above come from the
+2026-12-04 one. The tests serve those lines, gzipped, at that URI; the two fixtures are paired
+there and nowhere else, and nothing in them depends on the dates matching.

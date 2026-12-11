@@ -543,6 +543,13 @@ Step 3 does not run again if the last download is less than a day old. Some Aren
 never get an `arena_id` on Scryfall, and without that limit each save containing one would
 download the whole file again.
 
+A failed download never takes away names the tool already had. With an older index, it keeps
+using that one and leaves the file as it was; with none, every id shows raw and everything else
+still works. Only a network failure (`HttpRequestException`) is treated this way: a
+cancellation reaches whoever asked for it, and a bug is not hidden. Each run tries to download
+at most once, whether that attempt worked or not, so a run that resolves several decks while
+offline does not retry for each one. The next run tries again.
+
 Split cards come back with both halves in the name — `Sea Gate Restoration // Sea Gate, Reborn`
 — and some Arena-only reprints carry set codes such as `EA1` that exist nowhere in paper. Both
 render fine; whether they *re-import* into Arena cleanly is untested.

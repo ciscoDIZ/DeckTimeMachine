@@ -142,6 +142,17 @@ public sealed class CardLookupTests : IDisposable
     }
 
     [Fact]
+    public async Task Resolves_only_the_cards_asked_for_after_downloading_again()
+    {
+        SaveIndex(Now.AddDays(-30), Reanimate);
+        var lookup = Lookup(Downloading(Reanimate, Thoughtseize, Troll));
+
+        var resolved = await lookup.ResolveAsync([Reanimate.ArenaId, Troll.ArenaId]);
+
+        Assert.Equal(ById(Cards(Reanimate, Troll)), ById(resolved));
+    }
+
+    [Fact]
     public async Task Does_not_download_again_within_a_day()
     {
         var twentyThreeHoursAgoInNewYork = Now.AddHours(-23).ToOffset(TimeSpan.FromHours(-5));
@@ -151,6 +162,17 @@ public sealed class CardLookupTests : IDisposable
         var resolved = await lookup.ResolveAsync([Reanimate.ArenaId, Troll.ArenaId]);
 
         Assert.Equal(0, _downloads);
+        Assert.Equal(ById(Cards(Reanimate)), ById(resolved));
+    }
+
+    [Fact]
+    public async Task Resolves_only_the_cards_asked_for_within_a_day()
+    {
+        SaveIndex(Now.AddHours(-23), Reanimate, Thoughtseize);
+        var lookup = Lookup(Downloading(Reanimate, Thoughtseize, Troll));
+
+        var resolved = await lookup.ResolveAsync([Reanimate.ArenaId, Troll.ArenaId]);
+
         Assert.Equal(ById(Cards(Reanimate)), ById(resolved));
     }
 
@@ -193,6 +215,28 @@ public sealed class CardLookupTests : IDisposable
     }
 
     [Fact]
+    public async Task Resolves_only_the_cards_asked_for_when_the_download_fails()
+    {
+        SaveIndex(Now.AddDays(-30), Reanimate, Thoughtseize);
+        var lookup = Lookup(Throwing(new HttpRequestException("Scryfall is down")));
+
+        var resolved = await lookup.ResolveAsync([Reanimate.ArenaId, Troll.ArenaId]);
+
+        Assert.Equal(ById(Cards(Reanimate)), ById(resolved));
+    }
+
+    [Fact]
+    public async Task Keeps_the_old_index_when_the_connection_drops_during_the_download()
+    {
+        SaveIndex(Now.AddDays(-30), Reanimate, Thoughtseize);
+        var lookup = Lookup(Throwing(new HttpIOException(HttpRequestError.ResponseEnded)));
+
+        var resolved = await lookup.ResolveAsync([Reanimate.ArenaId, Troll.ArenaId]);
+
+        Assert.Equal(ById(Cards(Reanimate)), ById(resolved));
+    }
+
+    [Fact]
     public async Task Resolves_nothing_when_there_is_no_index_and_the_download_fails()
     {
         var lookup = Lookup(Throwing(new HttpRequestException("Scryfall is down")));
@@ -214,6 +258,18 @@ public sealed class CardLookupTests : IDisposable
     }
 
     [Fact]
+    public async Task Tries_to_download_once_per_run_with_an_old_index()
+    {
+        SaveIndex(Now.AddDays(-30), Reanimate);
+        var lookup = Lookup(Throwing(new HttpRequestException("Scryfall is down")));
+        await lookup.ResolveAsync([Troll.ArenaId]);
+
+        await lookup.ResolveAsync([Troll.ArenaId]);
+
+        Assert.Equal(1, _downloads);
+    }
+
+    [Fact]
     public async Task Lets_a_cancellation_through()
     {
         var lookup = Lookup(Throwing(new OperationCanceledException()));
@@ -221,5 +277,16 @@ public sealed class CardLookupTests : IDisposable
         var resolving = lookup.ResolveAsync([Reanimate.ArenaId]);
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => resolving);
+    }
+
+    [Fact]
+    public async Task Lets_any_other_failure_through()
+    {
+        var bug = new InvalidOperationException("a bug in the download");
+        var lookup = Lookup(Throwing(bug));
+
+        var resolving = lookup.ResolveAsync([Reanimate.ArenaId]);
+
+        Assert.Same(bug, await Assert.ThrowsAsync<InvalidOperationException>(() => resolving));
     }
 }

@@ -545,8 +545,10 @@ download the whole file again.
 
 A failed download never takes away names the tool already had. With an older index, it keeps
 using that one and leaves the file as it was; with none, every id shows raw and everything else
-still works. Only a network failure (`HttpRequestException`) is treated this way: a
-cancellation reaches whoever asked for it, and a bug is not hidden. Each run tries to download
+still works. Only a network failure is treated this way: `HttpRequestException` when a
+request fails, and `HttpIOException` when the connection drops halfway through the bulk file,
+which is read as it streams in. A cancellation reaches whoever asked for it, and a bug is not
+hidden. Each run tries to download
 at most once, whether that attempt worked or not, so a run that resolves several decks while
 offline does not retry for each one. The next run tries again.
 

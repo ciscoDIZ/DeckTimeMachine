@@ -10,38 +10,45 @@ public sealed class CardLookup(
     TimeProvider clock)
 {
     private StoredCardIndex? _index;
-    private bool _downloadTried = false; 
-    
-    public async Task<IReadOnlyDictionary<int, CardPrinting>> ResolveAsync(IEnumerable<int> arenaIds, CancellationToken cancellationToken = default)
+    private bool _downloadTried;
+
+    public async Task<IReadOnlyDictionary<int, CardPrinting>> ResolveAsync(IEnumerable<int> arenaIds,
+        CancellationToken cancellationToken = default)
     {
         _index ??= CardIndexFile.Load(indexPath);
-        if (_index == null)
+        var downloadedAt = _index?.DownloadedAt;
+        var elapsed = clock.GetUtcNow() - downloadedAt;
+        var downloadedLessThanADayAgo = elapsed >= TimeSpan.Zero && elapsed < TimeSpan.FromDays(1);
+        var idsSet = arenaIds.ToHashSet();
+        var everyCardIsKnown = _index != null && idsSet.All(id => _index.Cards.ContainsKey(id));
+        if (!everyCardIsKnown && !downloadedLessThanADayAgo && !_downloadTried)
         {
-            if (!_downloadTried)
+            return await TryToDownload();
+        }
+
+        return GetOffline();
+
+        async Task<IReadOnlyDictionary<int, CardPrinting>> TryToDownload()
+        {
+            try
             {
-                try
-                {
-                    _downloadTried = true;
-                    var cards = await download(cancellationToken);
-                    _index = new StoredCardIndex(cards, clock.GetUtcNow());
-                    CardIndexFile.Save(index: _index, path: indexPath);
-                    return cards
-                        .Where((p, _) => arenaIds.Contains(p.Value.ArenaId))
-                        .ToDictionary(pair => pair.Key, pair => pair.Value);
-                }
-                catch (Exception)
-                {
-                    
-                }       
+                _downloadTried = true;
+                var cards = await download(cancellationToken);
+                _index = new StoredCardIndex(cards, clock.GetUtcNow());
+                CardIndexFile.Save(index: _index, path: indexPath);
+                return GetOffline();
+            }
+            catch (Exception e) when (e is HttpRequestException or HttpIOException)
+            {
+                return GetOffline();
             }
         }
-        var idsSet = arenaIds.ToHashSet();
-        var everyCardIsKnown = idsSet.All(id => _index!.Cards.ContainsKey(id));
-        if (everyCardIsKnown)
+
+        IReadOnlyDictionary<int, CardPrinting> GetOffline()
         {
-            return idsSet.ToDictionary(id => id, id => _index!.Cards[id]);
+            return _index == null
+                ? new Dictionary<int, CardPrinting>()
+                : idsSet.Where(_index.Cards.ContainsKey).ToDictionary(id => id, id => _index.Cards[id]);
         }
-        
-        throw new NotImplementedException();
     }
 }

@@ -1,3 +1,5 @@
+using MagicDiff.Cards.Scryfall;
+
 namespace MagicDiff.Cards;
 
 /// <summary>
@@ -35,10 +37,17 @@ public sealed class CardLookup(
                 _downloadTried = true;
                 var cards = await download(cancellationToken);
                 _index = new StoredCardIndex(cards, clock.GetUtcNow());
-                CardIndexFile.Save(index: _index, path: indexPath);
+                try
+                {
+                    CardIndexFile.Save(index: _index, path: indexPath);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    return GetOffline();
+                }
                 return GetOffline();
             }
-            catch (Exception e) when (e is HttpRequestException or HttpIOException)
+            catch (Exception e) when (e is HttpRequestException or ScryfallDownloadException)
             {
                 return GetOffline();
             }

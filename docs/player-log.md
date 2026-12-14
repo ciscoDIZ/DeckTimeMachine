@@ -551,7 +551,10 @@ still works. A failed download is anything that keeps Scryfall's index from arri
 request that fails or times out, a connection that drops halfway through the bulk file, which is
 read as it streams in, a gzip that will not decompress, or a listing that is not JSON or no
 longer names the file. Scryfall is a third party, and its format can change as Arena's log does.
-The downloader reports all of them as one `ScryfallDownloadException`, with the original
+A cut in the middle of the bulk file is caught by HTTP, not by the decompression: `GZipStream`
+ends quietly on truncated data and returns the lines it has, so it would never report it. Only a
+file already broken on Scryfall's side, served whole, would get through, and nothing here can
+tell it apart. The downloader reports all of them as one `ScryfallDownloadException`, with the original
 exception inside and a message that says which step broke and how many lines of the bulk file
 had been read. The lookup catches only that one, and logs a warning naming the ids left
 unresolved, so falling back is never silent. A cancellation reaches whoever asked for it, and a

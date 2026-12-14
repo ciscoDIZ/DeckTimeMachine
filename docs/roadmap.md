@@ -33,7 +33,7 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [ ] Watch the log for new saves (watcher with polling fallback)
 - [x] Extract deck update entries and parse them into a deck model
 - [x] Write deterministic plain-text snapshots, one file per deck, cards stored by Arena id
-- [ ] Build the card index from Scryfall bulk data, to show ids as names
+- [x] Build the card index from Scryfall bulk data, to show ids as names
 - [x] Commit each save not yet in the history, dated by Arena's `LastUpdated`
 - [x] Accept a `LastUpdated` ending in `Z`, which is how imports write it
 - [ ] Read `StartHook` under its current names (`DecksInternal`, `DeckIdInternal`), skipping the

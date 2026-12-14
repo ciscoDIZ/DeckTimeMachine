@@ -193,6 +193,16 @@ public class SnapshotFormatTests
     }
 
     [Fact]
+    public void Parses_a_name_exactly_as_written()
+    {
+        var deck = new Deck(AnyId, "  Mono Red ", "Standard", [], []);
+
+        var parsed = SnapshotFormat.Parse(AnyId, SnapshotFormat.Render(deck));
+
+        Assert.Equal("  Mono Red ", parsed.Name);
+    }
+
+    [Fact]
     public void Parses_a_deck_with_empty_sections()
     {
         var text = Lines("Name: Jeskai Stella-Copy", "Format: Timeless", "", "Deck", "", "Sideboard");
@@ -208,6 +218,10 @@ public class SnapshotFormatTests
     [InlineData("Name: Jeskai Stella-Copy\n\nDeck\n\nSideboard\n")]
     [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nDeck\nfour 72308\n\nSideboard\n")]
     [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nDeck\n4 72308\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\n\nDeck\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n4 72308\n\nDeck\n\nSideboard\n")]
+    [InlineData("Name: Sideboard Tricks\nFormat: Timeless\n\nDeck\n4 72308\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nDeck\n4 72308 1\n\nSideboard\n")]
     public void Rejects_text_it_did_not_render(string text)
     {
         Assert.Throws<FormatException>(() => SnapshotFormat.Parse(AnyId, text));

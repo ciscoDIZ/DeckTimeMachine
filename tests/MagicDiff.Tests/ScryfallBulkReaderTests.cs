@@ -1,4 +1,5 @@
 using MagicDiff.Cards;
+using MagicDiff.Cards.Scryfall;
 
 namespace MagicDiff.Tests;
 

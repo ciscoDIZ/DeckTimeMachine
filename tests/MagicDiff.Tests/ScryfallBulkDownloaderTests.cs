@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using MagicDiff.Cards;
+using MagicDiff.Cards.Scryfall;
 
 namespace MagicDiff.Tests;
 

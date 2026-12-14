@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 
-namespace MagicDiff.Cards;
+namespace MagicDiff.Cards.Scryfall;
 
 /// <summary>
 /// Downloads Scryfall's <c>default_cards</c> bulk file and builds the card index from it, without

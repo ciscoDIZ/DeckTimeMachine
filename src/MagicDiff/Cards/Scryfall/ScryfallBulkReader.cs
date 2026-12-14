@@ -2,7 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace MagicDiff.Cards;
+namespace MagicDiff.Cards.Scryfall;
 
 /// <summary>
 /// Reads the printings that carry an Arena id out of Scryfall's <c>default_cards</c> bulk file,

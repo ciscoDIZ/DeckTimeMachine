@@ -1,4 +1,5 @@
 using MagicDiff.Cards;
+using MagicDiff.Cards.Scryfall;
 
 namespace MagicDiff.Tests;
 
@@ -49,6 +50,9 @@ public sealed class CardLookupTests : IDisposable
             _downloads++;
             throw exception;
         };
+
+    private static ScryfallDownloadException ScryfallIsDown() =>
+        new("Scryfall is down", new HttpRequestException());
 
     private void SaveIndex(DateTimeOffset downloadedAt, params CardPrinting[] cards) =>
         CardIndexFile.Save(IndexPath, new StoredCardIndex(Cards(cards), downloadedAt));
@@ -206,7 +210,7 @@ public sealed class CardLookupTests : IDisposable
     {
         SaveIndex(Now.AddDays(-30), Reanimate);
         var savedBefore = File.ReadAllText(IndexPath);
-        var lookup = Lookup(Throwing(new HttpRequestException("Scryfall is down")));
+        var lookup = Lookup(Throwing(ScryfallIsDown()));
 
         var resolved = await lookup.ResolveAsync([Reanimate.ArenaId, Troll.ArenaId]);
 
@@ -218,18 +222,7 @@ public sealed class CardLookupTests : IDisposable
     public async Task Resolves_only_the_cards_asked_for_when_the_download_fails()
     {
         SaveIndex(Now.AddDays(-30), Reanimate, Thoughtseize);
-        var lookup = Lookup(Throwing(new HttpRequestException("Scryfall is down")));
-
-        var resolved = await lookup.ResolveAsync([Reanimate.ArenaId, Troll.ArenaId]);
-
-        Assert.Equal(ById(Cards(Reanimate)), ById(resolved));
-    }
-
-    [Fact]
-    public async Task Keeps_the_old_index_when_the_connection_drops_during_the_download()
-    {
-        SaveIndex(Now.AddDays(-30), Reanimate, Thoughtseize);
-        var lookup = Lookup(Throwing(new HttpIOException(HttpRequestError.ResponseEnded)));
+        var lookup = Lookup(Throwing(ScryfallIsDown()));
 
         var resolved = await lookup.ResolveAsync([Reanimate.ArenaId, Troll.ArenaId]);
 
@@ -239,7 +232,7 @@ public sealed class CardLookupTests : IDisposable
     [Fact]
     public async Task Resolves_nothing_when_there_is_no_index_and_the_download_fails()
     {
-        var lookup = Lookup(Throwing(new HttpRequestException("Scryfall is down")));
+        var lookup = Lookup(Throwing(ScryfallIsDown()));
 
         var resolved = await lookup.ResolveAsync([Reanimate.ArenaId]);
 
@@ -249,7 +242,7 @@ public sealed class CardLookupTests : IDisposable
     [Fact]
     public async Task Tries_to_download_once_per_run()
     {
-        var lookup = Lookup(Throwing(new HttpRequestException("Scryfall is down")));
+        var lookup = Lookup(Throwing(ScryfallIsDown()));
         await lookup.ResolveAsync([Reanimate.ArenaId]);
 
         await lookup.ResolveAsync([Thoughtseize.ArenaId]);
@@ -261,13 +254,29 @@ public sealed class CardLookupTests : IDisposable
     public async Task Tries_to_download_once_per_run_with_an_old_index()
     {
         SaveIndex(Now.AddDays(-30), Reanimate);
-        var lookup = Lookup(Throwing(new HttpRequestException("Scryfall is down")));
+        var lookup = Lookup(Throwing(ScryfallIsDown()));
         await lookup.ResolveAsync([Troll.ArenaId]);
 
         await lookup.ResolveAsync([Troll.ArenaId]);
 
         Assert.Equal(1, _downloads);
     }
+
+    // --- A download that cannot be saved --------------------------------------------------------
+
+    [Fact]
+    public async Task Uses_the_downloaded_index_when_it_cannot_be_saved()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.GetDirectoryName(IndexPath)!, "a file where the folder should be");
+        var lookup = Lookup(Downloading(Reanimate, Thoughtseize));
+
+        var resolved = await lookup.ResolveAsync([Reanimate.ArenaId]);
+
+        Assert.Equal(ById(Cards(Reanimate)), ById(resolved));
+    }
+
+    // --- What is not Scryfall's fault -----------------------------------------------------------
 
     [Fact]
     public async Task Lets_a_cancellation_through()

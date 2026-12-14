@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using MagicDiff.Cards;
 using MagicDiff.Cards.Scryfall;
 
@@ -37,11 +39,14 @@ public class ScryfallBulkDownloaderTests
 
     /// <summary>
     /// Answers the listing and the file it points to, each with the status given, and anything else
-    /// with 404. Every request is kept, to check what was sent.
+    /// with 404. Every request is kept, to check what was sent. The bodies default to the real
+    /// fixtures; a test that needs a broken one passes its own.
     /// </summary>
     private sealed class FakeScryfall(
         HttpStatusCode listingStatus = HttpStatusCode.OK,
-        HttpStatusCode fileStatus = HttpStatusCode.OK) : HttpMessageHandler
+        HttpStatusCode fileStatus = HttpStatusCode.OK,
+        byte[]? listingBody = null,
+        Stream? fileBody = null) : HttpMessageHandler
     {
         public List<HttpRequestMessage> Requests { get; } = [];
 
@@ -51,23 +56,47 @@ public class ScryfallBulkDownloaderTests
             Requests.Add(request);
             if (request.RequestUri == ListingUri)
             {
-                return Task.FromResult(Answer(listingStatus,
-                    File.ReadAllBytes(Path.Combine("Fixtures", "scryfall-bulk-data-default-cards.json")),
-                    "application/json"));
+                var listing = listingBody
+                    ?? File.ReadAllBytes(Path.Combine("Fixtures", "scryfall-bulk-data-default-cards.json"));
+                return Task.FromResult(Answer(listingStatus, new MemoryStream(listing), "application/json"));
             }
             if (request.RequestUri == FileUri)
             {
-                return Task.FromResult(Answer(fileStatus, Gzipped(SamplePath), "application/gzip"));
+                var file = fileBody ?? new MemoryStream(Gzipped(SamplePath));
+                return Task.FromResult(Answer(fileStatus, file, "application/gzip"));
             }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
         }
 
-        private static HttpResponseMessage Answer(HttpStatusCode status, byte[] body, string mediaType)
+        private static HttpResponseMessage Answer(HttpStatusCode status, Stream body, string mediaType)
         {
             if (status != HttpStatusCode.OK) return new HttpResponseMessage(status);
-            var content = new ByteArrayContent(body);
+            var content = new StreamContent(body);
             content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
             return new HttpResponseMessage(status) { Content = content };
+        }
+    }
+
+    /// <summary>Sends the bytes it holds, then fails as a connection that drops does.</summary>
+    private sealed class DroppingStream(byte[] sentBeforeTheDrop) : MemoryStream(sentBeforeTheDrop)
+    {
+        public override int Read(byte[] buffer, int offset, int count) =>
+            Position < Length ? base.Read(buffer, offset, count) : throw Dropped();
+
+        public override int Read(Span<byte> buffer) =>
+            Position < Length ? base.Read(buffer) : throw Dropped();
+
+        private static HttpIOException Dropped() => new(HttpRequestError.ResponseEnded);
+    }
+
+    /// <summary>Never answers, so the only way out is the client's timeout.</summary>
+    private sealed class SilentScryfall : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new UnreachableException();
         }
     }
 
@@ -117,8 +146,10 @@ public class ScryfallBulkDownloaderTests
     {
         var rateLimited = new FakeScryfall(listingStatus: HttpStatusCode.TooManyRequests);
 
-        await Assert.ThrowsAsync<HttpRequestException>(
+        var failure = await Assert.ThrowsAsync<ScryfallDownloadException>(
             () => ScryfallBulkDownloader.DownloadAsync(new HttpClient(rateLimited)));
+
+        Assert.IsType<HttpRequestException>(failure.InnerException);
     }
 
     [Fact]
@@ -126,7 +157,76 @@ public class ScryfallBulkDownloaderTests
     {
         var fileGone = new FakeScryfall(fileStatus: HttpStatusCode.NotFound);
 
-        await Assert.ThrowsAsync<HttpRequestException>(
+        var failure = await Assert.ThrowsAsync<ScryfallDownloadException>(
             () => ScryfallBulkDownloader.DownloadAsync(new HttpClient(fileGone)));
+
+        Assert.IsType<HttpRequestException>(failure.InnerException);
+    }
+
+    [Fact]
+    public async Task Fails_when_the_api_does_not_answer_in_time()
+    {
+        var timingOut = new HttpClient(new SilentScryfall()) { Timeout = TimeSpan.FromMilliseconds(50) };
+
+        var failure = await Assert.ThrowsAsync<ScryfallDownloadException>(
+            () => ScryfallBulkDownloader.DownloadAsync(timingOut));
+
+        Assert.IsType<TaskCanceledException>(failure.InnerException);
+    }
+
+    // --- When what Scryfall sends is broken -----------------------------------------------------
+
+    [Fact]
+    public async Task Fails_when_the_connection_drops_halfway_through_the_file()
+    {
+        var gzipped = Gzipped(SamplePath);
+        var dropping = new FakeScryfall(fileBody: new DroppingStream(gzipped[..(gzipped.Length / 2)]));
+
+        var failure = await Assert.ThrowsAsync<ScryfallDownloadException>(
+            () => ScryfallBulkDownloader.DownloadAsync(new HttpClient(dropping)));
+
+        Assert.IsType<HttpIOException>(failure.InnerException);
+    }
+
+    [Fact]
+    public async Task Fails_when_the_file_is_not_gzip()
+    {
+        var notGzipped = new FakeScryfall(fileBody: File.OpenRead(SamplePath));
+
+        var failure = await Assert.ThrowsAsync<ScryfallDownloadException>(
+            () => ScryfallBulkDownloader.DownloadAsync(new HttpClient(notGzipped)));
+
+        Assert.IsType<InvalidDataException>(failure.InnerException);
+    }
+
+    [Fact]
+    public async Task Fails_when_the_listing_is_not_json()
+    {
+        var errorPage = new FakeScryfall(listingBody: "<html>Scryfall is down</html>"u8.ToArray());
+
+        var failure = await Assert.ThrowsAsync<ScryfallDownloadException>(
+            () => ScryfallBulkDownloader.DownloadAsync(new HttpClient(errorPage)));
+
+        Assert.IsAssignableFrom<JsonException>(failure.InnerException);
+    }
+
+    [Fact]
+    public async Task Fails_when_the_listing_no_longer_names_the_file()
+    {
+        var renamed = new FakeScryfall(listingBody: """{ "object": "bulk_data", "download_uri": "x" }"""u8.ToArray());
+
+        await Assert.ThrowsAsync<ScryfallDownloadException>(
+            () => ScryfallBulkDownloader.DownloadAsync(new HttpClient(renamed)));
+    }
+
+    // --- What is not Scryfall's fault -----------------------------------------------------------
+
+    [Fact]
+    public async Task Lets_a_cancellation_through()
+    {
+        var cancelled = new CancellationToken(canceled: true);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => ScryfallBulkDownloader.DownloadAsync(new HttpClient(new FakeScryfall()), cancelled));
     }
 }

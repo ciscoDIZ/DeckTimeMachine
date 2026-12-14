@@ -298,4 +298,15 @@ public sealed class CardLookupTests : IDisposable
 
         Assert.Same(bug, await Assert.ThrowsAsync<InvalidOperationException>(() => resolving));
     }
+
+    [Fact]
+    public async Task Lets_an_unwrapped_network_failure_through()
+    {
+        var unwrapped = new HttpIOException(HttpRequestError.ResponseEnded);
+        var lookup = Lookup(Throwing(unwrapped));
+
+        var resolving = lookup.ResolveAsync([Reanimate.ArenaId]);
+
+        Assert.Same(unwrapped, await Assert.ThrowsAsync<HttpIOException>(() => resolving));
+    }
 }

@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace MagicDiff.Cards.Scryfall;
@@ -17,23 +18,37 @@ public static class ScryfallBulkDownloader
         HttpClient http, CancellationToken cancellationToken = default)
     {
         using var request = BuildRequest();
-        using var listingResponse = await http.SendAsync(request, cancellationToken);
+        string fileUri;
+        try
+        {
+            using var listingResponse = await http.SendAsync(request, cancellationToken);
+            listingResponse.EnsureSuccessStatusCode();
+            var listing = await listingResponse
+                .Content
+                .ReadFromJsonAsync<JsonNode>(cancellationToken: cancellationToken);
+            fileUri = listing!["jsonl_download_uri"]!.GetValue<string>();
+        }
+        catch (Exception e) when (IsScryfallsFault(e))
+        {
+            throw new ScryfallDownloadException(e.Message, e);
+        }
 
-        listingResponse.EnsureSuccessStatusCode();
+        try
+        {
+            using var bulkResponse = await http
+                .GetAsync(fileUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            bulkResponse.EnsureSuccessStatusCode();
 
-        var listing = await listingResponse
-            .Content
-            .ReadFromJsonAsync<JsonNode>(cancellationToken: cancellationToken);
-        var fileUri = listing!["jsonl_download_uri"]!.GetValue<string>();
-        using var bulkResponse = await http
-            .GetAsync(fileUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        bulkResponse.EnsureSuccessStatusCode();
-
-        await using var buffer = await bulkResponse.Content.ReadAsStreamAsync(cancellationToken: cancellationToken);
-        await using var gzStream = new GZipStream(buffer, CompressionMode.Decompress);
-        using var streamReader = new StreamReader(gzStream);
-        var lines = Lines(streamReader);
-        return CardIndex.Build(ScryfallBulkReader.Read(lines));
+            await using var buffer = await bulkResponse.Content.ReadAsStreamAsync(cancellationToken: cancellationToken);
+            await using var gzStream = new GZipStream(buffer, CompressionMode.Decompress);
+            using var streamReader = new StreamReader(gzStream);
+            var lines = Lines(streamReader);
+            return CardIndex.Build(ScryfallBulkReader.Read(lines));
+        }
+        catch (Exception e) when (e is HttpIOException or HttpRequestException or InvalidDataException)
+        {
+            throw new ScryfallDownloadException(e.Message, e);
+        }
 
         HttpRequestMessage BuildRequest()
         {
@@ -50,5 +65,13 @@ public static class ScryfallBulkDownloader
                 yield return line;
             }
         }
+
+        bool IsScryfallsFault(Exception e) => e switch
+        {
+            HttpRequestException or HttpIOException or InvalidDataException or JsonException
+                or NullReferenceException => true,
+            TaskCanceledException => !cancellationToken.IsCancellationRequested,
+            _ => false
+        };
     }
 }

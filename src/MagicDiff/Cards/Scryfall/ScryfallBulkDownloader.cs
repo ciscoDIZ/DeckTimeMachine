@@ -26,7 +26,8 @@ public static class ScryfallBulkDownloader
             var listing = await listingResponse
                 .Content
                 .ReadFromJsonAsync<JsonNode>(cancellationToken: cancellationToken);
-            fileUri = listing!["jsonl_download_uri"]!.GetValue<string>();
+            fileUri = listing?["jsonl_download_uri"]?.GetValue<string>() ??
+                      throw new ScryfallDownloadException("File URI not found");
         }
         catch (Exception e) when (IsScryfallsFault(e))
         {
@@ -68,8 +69,7 @@ public static class ScryfallBulkDownloader
 
         bool IsScryfallsFault(Exception e) => e switch
         {
-            HttpRequestException or HttpIOException or InvalidDataException or JsonException
-                or NullReferenceException => true,
+            HttpRequestException or HttpIOException or InvalidDataException or JsonException => true,
             TaskCanceledException => !cancellationToken.IsCancellationRequested,
             _ => false
         };

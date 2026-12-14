@@ -380,12 +380,12 @@ with raw ids: what never waits on the index is the save, not the clock.
 | Case | Message |
 |---|---|
 | Cards change | `+2 Lightning Bolt, -1 Counterspell` |
-| Order | Cards going up, then cards going down. Within each, alphabetical by name, unknown ids last, by id |
+| Order | The main deck, then the sideboard. Within each, cards going up, then cards going down; within those, alphabetical by name, unknown ids last, by id |
 | Sideboard | `+1 Duress (SB)`. A card moved to the sideboard shows twice: `-1 Duress, +1 Duress (SB)` |
 | Unknown card | `+1 [arena:91482]`, as in the export |
 | New deck | `Created Esper Agent Blink (60 + 15)`, without listing the cards; `Created Esper Agent Blink (empty)` when it has none |
 | Rename | `Renamed Esper Blink → Esper Agent Blink` |
-| Change of format | `Format Historic → Timeless` |
+| Change of format | `Format Historic → Timeless`; a format that was not known reads `unknown`, as in the snapshot |
 | Several at once | Separated by `; `, in this order: name, format, cards |
 
 The first line of a commit stays within about 72 characters, so `git log --oneline` does not

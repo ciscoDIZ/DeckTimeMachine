@@ -1,0 +1,206 @@
+using MagicDiff.Cards;
+using MagicDiff.Diffing;
+
+namespace MagicDiff.Tests;
+
+/// <summary>
+/// Diffs are built by hand: the message only reads them. See docs/architecture.md, under "The
+/// commit message".
+/// </summary>
+public class CommitMessageTests
+{
+    private static readonly CardPrinting SiegeRhino = new(58337, "Siege Rhino", "ea1", "16");
+    private static readonly CardPrinting Thoughtseize = new(73905, "Thoughtseize", "akr", "127");
+    private static readonly CardPrinting Reanimate = new(104871, "Reanimate", "mar", "20");
+
+    private static readonly IReadOnlyDictionary<int, CardPrinting> Known =
+        new[] { SiegeRhino, Thoughtseize, Reanimate }.ToDictionary(card => card.ArenaId);
+
+    private static DeckDiff Diff(
+        IReadOnlyList<CardChange>? mainDeck = null,
+        IReadOnlyList<CardChange>? sideboard = null,
+        string? oldName = "Esper Agent Blink",
+        string newName = "Esper Agent Blink",
+        string? oldFormat = "Timeless",
+        string? newFormat = "Timeless") =>
+        new(oldName, newName, oldFormat, newFormat, mainDeck ?? [], sideboard ?? []);
+
+    private static CardChange Change(CardPrinting card, int delta) => new(card.ArenaId, delta);
+
+    private static CardChange Change(int unknownId, int delta) => new(unknownId, delta);
+
+    // --- Cards ----------------------------------------------------------------------------------
+
+    [Fact]
+    public void Names_the_cards_that_changed()
+    {
+        var diff = Diff(mainDeck: [Change(Thoughtseize, +2), Change(Reanimate, -1)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("+2 Thoughtseize, -1 Reanimate", message);
+    }
+
+    [Fact]
+    public void Lists_cards_going_up_before_cards_going_down()
+    {
+        var diff = Diff(mainDeck: [Change(SiegeRhino, -4), Change(Thoughtseize, +2), Change(Reanimate, -1)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("+2 Thoughtseize, -1 Reanimate, -4 Siege Rhino", message);
+    }
+
+    [Fact]
+    public void Sorts_the_cards_by_name_within_each_group()
+    {
+        var diff = Diff(mainDeck: [Change(SiegeRhino, +1), Change(Thoughtseize, +1), Change(Reanimate, +1)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("+1 Reanimate, +1 Siege Rhino, +1 Thoughtseize", message);
+    }
+
+    [Fact]
+    public void Shows_an_unknown_card_by_its_id_after_the_known_ones()
+    {
+        var diff = Diff(mainDeck: [Change(SiegeRhino, +1), Change(70000, +1), Change(91482, +1), Change(Reanimate, +1)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("+1 Reanimate, +1 Siege Rhino, +1 [arena:70000], +1 [arena:91482]", message);
+    }
+
+    [Fact]
+    public void Marks_a_card_in_the_sideboard()
+    {
+        var diff = Diff(sideboard: [Change(Thoughtseize, +1)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("+1 Thoughtseize (SB)", message);
+    }
+
+    [Fact]
+    public void Shows_a_card_moved_to_the_sideboard_on_both_sides()
+    {
+        var diff = Diff(mainDeck: [Change(Thoughtseize, -1)], sideboard: [Change(Thoughtseize, +1)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("-1 Thoughtseize, +1 Thoughtseize (SB)", message);
+    }
+
+    // --- A new deck -----------------------------------------------------------------------------
+
+    [Fact]
+    public void Announces_a_new_deck_with_its_size_instead_of_its_cards()
+    {
+        var diff = Diff(
+            oldName: null,
+            oldFormat: null,
+            mainDeck: [Change(SiegeRhino, +4), Change(70000, +56)],
+            sideboard: [Change(Thoughtseize, +3), Change(91482, +12)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("Created Esper Agent Blink (60 + 15)", message);
+    }
+
+    [Fact]
+    public void Announces_a_new_deck_with_no_cards_as_empty()
+    {
+        var diff = Diff(oldName: null, oldFormat: null);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("Created Esper Agent Blink (empty)", message);
+    }
+
+    // --- Name and format ------------------------------------------------------------------------
+
+    [Fact]
+    public void Reports_a_rename()
+    {
+        var diff = Diff(oldName: "Esper Blink", newName: "Esper Agent Blink");
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("Renamed Esper Blink → Esper Agent Blink", message);
+    }
+
+    [Fact]
+    public void Reports_a_change_of_format()
+    {
+        var diff = Diff(oldFormat: "Historic", newFormat: "Timeless");
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("Format Historic → Timeless", message);
+    }
+
+    [Fact]
+    public void Reports_a_format_that_was_unknown_as_the_snapshot_does()
+    {
+        var diff = Diff(oldFormat: null, newFormat: "Timeless");
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("Format unknown → Timeless", message);
+    }
+
+    [Fact]
+    public void Joins_the_name_the_format_and_the_cards_in_that_order()
+    {
+        var diff = Diff(
+            oldName: "Esper Blink",
+            oldFormat: "Historic",
+            newFormat: "Timeless",
+            mainDeck: [Change(Thoughtseize, +2)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("Renamed Esper Blink → Esper Agent Blink; Format Historic → Timeless; +2 Thoughtseize", message);
+    }
+
+    // --- A long message -------------------------------------------------------------------------
+
+    private static readonly DeckDiff EightUnknownCardsAdded =
+        Diff(mainDeck: Enumerable.Range(100001, 8).Select(id => Change(id, +1)).ToList());
+
+    [Fact]
+    public void Keeps_a_message_that_fits_on_one_line()
+    {
+        var diff = Diff(mainDeck: [Change(Thoughtseize, +2), Change(Reanimate, -1)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.DoesNotContain("\n", message);
+    }
+
+    [Fact]
+    public void Sums_up_a_long_message_on_a_first_line_of_at_most_72_characters()
+    {
+        var message = CommitMessage.For(EightUnknownCardsAdded, Known);
+
+        var firstLine = message.Split('\n')[0];
+        Assert.Equal("8 changes: +1 [arena:100001], +1 [arena:100002], +1 [arena:100003], …", firstLine);
+        Assert.True(firstLine.Length <= 72, $"The first line has {firstLine.Length} characters.");
+    }
+
+    [Fact]
+    public void Lists_every_change_of_a_long_message_in_its_body_one_per_line()
+    {
+        var message = CommitMessage.For(EightUnknownCardsAdded, Known);
+
+        var afterTheFirstLine = message.Split('\n').Skip(1);
+        Assert.Equal(
+            new[]
+            {
+                "",
+                "+1 [arena:100001]", "+1 [arena:100002]", "+1 [arena:100003]", "+1 [arena:100004]",
+                "+1 [arena:100005]", "+1 [arena:100006]", "+1 [arena:100007]", "+1 [arena:100008]",
+            },
+            afterTheFirstLine);
+    }
+}

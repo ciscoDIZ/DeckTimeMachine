@@ -1,3 +1,4 @@
+using System.Globalization;
 using MagicDiff.Model;
 
 namespace MagicDiff.Snapshots;
@@ -29,54 +30,36 @@ public static class SnapshotFormat
 
     public static Deck Parse(Guid deckId, string text)
     {
-        if (string.IsNullOrWhiteSpace(text) || !text.Contains("Format: ") || !text.Contains("Sideboard"))
-        {
-            throw new FormatException($"Deck with id {deckId} is not formatted properly.");
-        }
-        using var reader = new StringReader(text);
-        var name = string.Empty;
-        var format = string.Empty;
-        var parsingDeck = false;
-        var parsingSideboard = false;
-        List<DeckCard> deck = [];
-        List<DeckCard> sideboard = [];
-        while (reader.ReadLine() is { } line)
-        {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            if (line.StartsWith("Name: "))
-            {
-                name = line.Substring("Name: ".Length).Trim();
-            }
-            else if (line.StartsWith("Format: "))
-            {
-                format = line.Substring("Format: ".Length).Trim();
-            } else if (line.Contains("Deck"))
-            {
-                parsingDeck = true;
-            }else if (line.Contains("Sideboard"))
-            {
-                parsingDeck = false;
-                parsingSideboard = true;
-            }
-            else if (parsingDeck)
-            {
-                var deckLine = line.Trim().Split(' ');
-                deck.Add(new DeckCard(Quantity: int.Parse(deckLine[0]), CardId: int.Parse(deckLine[1])));
-            }
-            else if (parsingSideboard)
-            {
-                var sideboardLine = line.Trim().Split(' ');
-                sideboard.Add(new DeckCard(Quantity: int.Parse(sideboardLine[0]), CardId: int.Parse(sideboardLine[1])));
-            }
-           
-        }
-
+        var lines = text.Split('\n');
+        var next = 0;
+      
+        var name = Field("Name: ");                                                                                                                                                                                                                                                                                  
+        var format = Field("Format: ");                                                                                                                                                                                                                                                                              
+        var mainDeck = Section("Deck");                                                                                                                                                                                                                                                                              
+        var sideboard = Section("Sideboard"); 
+        if (next != lines.Length - 1) throw Broken();  
+      
         return new(
             DeckId: deckId, 
             Name: name, 
-            Format: format.Equals("unknown", StringComparison.OrdinalIgnoreCase) ? null : format, 
-            MainDeck: deck, 
+            Format: format == "unknown" ? null : format, 
+            MainDeck: mainDeck, 
             Sideboard: sideboard
         );
+        string Line() => next < lines.Length ? lines[next++] : throw Broken();
+        string Field(string prefix) =>
+            Line() is var line && line.StartsWith(prefix) ? line[prefix.Length..] : throw Broken();
+        List<DeckCard> Section(string header)
+        {
+            if (Line() != "" || Line() != header) throw Broken();
+            List<DeckCard> cards = [];
+            while (next < lines.Length && lines[next] != "") cards.Add(Card(Line()));
+            return cards;
+        }
+        DeckCard Card(string line) => line.Split(' ') is [var quantity, var id]
+            ? new DeckCard(Number(id), Number(quantity))
+            : throw Broken();
+        static int Number(string s) => int.Parse(s, NumberStyles.None, CultureInfo.InvariantCulture);
+        FormatException Broken() => new($"The snapshot of deck {deckId} is not one Render wrote, near line {next}.");
     }
 }

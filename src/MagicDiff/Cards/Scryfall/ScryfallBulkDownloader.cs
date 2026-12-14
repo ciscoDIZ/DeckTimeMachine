@@ -45,7 +45,7 @@ public static class ScryfallBulkDownloader
             var lines = Lines(streamReader);
             return CardIndex.Build(ScryfallBulkReader.Read(lines));
         }
-        catch (Exception e) when (e is HttpIOException or HttpRequestException or InvalidDataException)
+        catch (Exception e) when (IsScryfallsFault(e))
         {
             throw new ScryfallDownloadException(e.Message, e);
         }

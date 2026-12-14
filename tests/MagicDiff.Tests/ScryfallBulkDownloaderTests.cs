@@ -100,6 +100,18 @@ public class ScryfallBulkDownloaderTests
         }
     }
 
+    /// <summary>Answers the listing as Scryfall does, then never answers for the file.</summary>
+    private sealed class SilentFile() : DelegatingHandler(new FakeScryfall())
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri != FileUri) return await base.SendAsync(request, cancellationToken);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new UnreachableException();
+        }
+    }
+
     // --- What comes back ------------------------------------------------------------------------
 
     [Fact]
@@ -167,6 +179,17 @@ public class ScryfallBulkDownloaderTests
     public async Task Fails_when_the_api_does_not_answer_in_time()
     {
         var timingOut = new HttpClient(new SilentScryfall()) { Timeout = TimeSpan.FromMilliseconds(50) };
+
+        var failure = await Assert.ThrowsAsync<ScryfallDownloadException>(
+            () => ScryfallBulkDownloader.DownloadAsync(timingOut));
+
+        Assert.IsType<TaskCanceledException>(failure.InnerException);
+    }
+
+    [Fact]
+    public async Task Fails_when_the_file_does_not_arrive_in_time()
+    {
+        var timingOut = new HttpClient(new SilentFile()) { Timeout = TimeSpan.FromMilliseconds(50) };
 
         var failure = await Assert.ThrowsAsync<ScryfallDownloadException>(
             () => ScryfallBulkDownloader.DownloadAsync(timingOut));

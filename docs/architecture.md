@@ -331,6 +331,21 @@ therefore does not preserve. That is a known limitation, accepted in exchange fo
 anyone can read. The same goes, in v1, for the `CommandZone` and `Companions` lists of a save:
 the parser does not read them, so a Brawl deck's snapshot does not show its commander.
 
+#### Reading a snapshot back
+
+`SnapshotFormat.Parse(deckId, text)` turns a snapshot into a `Deck` again. The commit message
+needs it to know what the deck was before, and listing versions, showing a diff and exporting
+all start from it. The `DeckId` is not in the text, it is the file's name, so it is passed in.
+
+It only ever reads what `Render` wrote, so it tolerates no variants: anything unexpected throws
+`FormatException`. A broken file in the history is a bug, and must not be read as a smaller
+deck. Three details keep `Parse(Render(deck))` equal to the deck:
+
+- **`Format: unknown` reads as no format**, the way it was written.
+- **The name is everything after `Name: `**, colons included: a deck can be called
+  `Plan B: Reanimator`.
+- **Numbers are read with the invariant culture**, as they are written.
+
 Commit messages are generated from the diff, resolved to names — `+2 Lightning Bolt,
 -1 Counterspell` — so `git log --oneline` is already a readable changelog of the deck.
 

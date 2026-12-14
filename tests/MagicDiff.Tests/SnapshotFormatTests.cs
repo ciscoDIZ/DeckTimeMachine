@@ -155,4 +155,61 @@ public class SnapshotFormatTests
         Assert.EndsWith("2 70205\n", text);
         Assert.False(text.EndsWith("\n\n"), "The snapshot ends with a blank line.");
     }
+
+    // --- Reading it back ------------------------------------------------------------------------
+
+    [Fact]
+    public void Parses_back_what_it_renders()
+    {
+        var deck = DeckWith(mainDeck: [Card(72308, 4), Card(86856, 1)], sideboard: [Card(70205, 2)]);
+
+        var parsed = SnapshotFormat.Parse(AnyId, SnapshotFormat.Render(deck));
+
+        Assert.Equal(deck.DeckId, parsed.DeckId);
+        Assert.Equal(deck.Name, parsed.Name);
+        Assert.Equal(deck.Format, parsed.Format);
+        Assert.Equal(deck.MainDeck, parsed.MainDeck);
+        Assert.Equal(deck.Sideboard, parsed.Sideboard);
+    }
+
+    [Fact]
+    public void Parses_an_unknown_format_as_none()
+    {
+        var text = Lines("Name: Jeskai Stella-Copy", "Format: unknown", "", "Deck", "", "Sideboard");
+
+        var parsed = SnapshotFormat.Parse(AnyId, text);
+
+        Assert.Null(parsed.Format);
+    }
+
+    [Fact]
+    public void Parses_a_name_with_a_colon()
+    {
+        var text = Lines("Name: Plan B: Reanimator", "Format: Timeless", "", "Deck", "", "Sideboard");
+
+        var parsed = SnapshotFormat.Parse(AnyId, text);
+
+        Assert.Equal("Plan B: Reanimator", parsed.Name);
+    }
+
+    [Fact]
+    public void Parses_a_deck_with_empty_sections()
+    {
+        var text = Lines("Name: Jeskai Stella-Copy", "Format: Timeless", "", "Deck", "", "Sideboard");
+
+        var parsed = SnapshotFormat.Parse(AnyId, text);
+
+        Assert.Empty(parsed.MainDeck);
+        Assert.Empty(parsed.Sideboard);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Name: Jeskai Stella-Copy\n\nDeck\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nDeck\nfour 72308\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nDeck\n4 72308\n")]
+    public void Rejects_text_it_did_not_render(string text)
+    {
+        Assert.Throws<FormatException>(() => SnapshotFormat.Parse(AnyId, text));
+    }
 }

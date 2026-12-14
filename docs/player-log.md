@@ -534,7 +534,9 @@ one:
 
 1. No index yet: download.
 2. Resolve a deck's cards against the index, whenever one is shown, exported or described in
-   a commit message. Saving a snapshot needs no names, so it never waits on this.
+   a commit message. A save is never lost to this: on a first run the commit waits for the
+   download, and a download that fails commits with raw ids (see
+   [architecture.md](architecture.md#the-commit-message)).
 3. An id is unknown: download once more and retry.
 4. Still unknown: show the raw id, a visible gap rather than a dropped card, the same way a
    missing format degrades. The stored snapshot is unaffected: it holds ids either way.

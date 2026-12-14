@@ -283,9 +283,9 @@ applied when a deck is *shown*: in a diff, in a listing, in an export. Three thi
   without.
 - **Nothing is lost to a bad translation.** The id is the fact; the name is a reading of it. A
   wrong or stale reading is fixed where it is shown, and the history is left alone.
-- **Capturing a save needs no card data.** The path from log to commit runs without the index
-  and without a network: the only thing that needs names is the commit message, which falls back
-  to the raw id for a card the index does not know.
+- **Capturing a save never depends on card data.** The file is written from ids alone. The only
+  thing that needs names is the commit message, which falls back to the raw id for a card the
+  index does not know, so no save is ever lost to a missing index or a network that is down.
 
 The price is that the raw file does not read at a glance: `git diff` on its own shows numbers.
 Showing the diff is part of v1 for exactly that reason. The data still outlives the tool, one
@@ -346,8 +346,55 @@ deck. Three details keep `Parse(Render(deck))` equal to the deck:
   `Plan B: Reanimator`.
 - **Numbers are read with the invariant culture**, as they are written.
 
-Commit messages are generated from the diff, resolved to names — `+2 Lightning Bolt,
--1 Counterspell` — so `git log --oneline` is already a readable changelog of the deck.
+#### The commit message
+
+Each commit says what changed, with names — `+2 Lightning Bolt, -1 Counterspell` — so
+`git log --oneline` is already a readable changelog of the deck.
+
+**The deck before is the one committed at `HEAD`**, read with `SnapshotWriter.LastSaved`, not
+the file on disk. The two should match, but a file edited by hand must not change what the
+history says changed.
+
+**Three pieces, and only the last one touches the network:**
+
+- `DeckDiff.Between(before, after)` compares two decks: the name, the format, and per section
+  each card's change in copies, `+2` or `-1`. Going from 2 copies to 4 is `+2`, the same as
+  adding two new ones, and that is how it reads. Repeated ids are summed first, as the snapshot
+  does. A first save has no deck before, and every card counts as added. It knows nothing of
+  names or git, and showing the diff between two versions reuses it.
+- `CommitMessage` turns a diff and the cards already resolved into text.
+- `LogImporter` puts them together: for each save, the deck before, its diff, nothing more if
+  the diff is empty, then the ids in the diff resolved through `CardLookup`, the message, and
+  `SnapshotWriter.Save` with it. The writer only receives the text: it knows nothing of cards or
+  networks, and its rule, a commit only when the file changed, stays as it is. The lookup is
+  asynchronous, so the importer is too, and the CLI passes it the token of Ctrl+C.
+
+**A first run waits for the card index.** With no index, the first commit waits for Scryfall's
+bulk file, and the CLI says `Downloading the card index…` so it does not look stuck. That happens
+once. Not waiting would leave the first import, usually everything the log holds, with raw ids
+for good, since commits already made are not rewritten. A download that fails still commits,
+with raw ids: what never waits on the index is the save, not the clock.
+
+**The format of the message:**
+
+| Case | Message |
+|---|---|
+| Cards change | `+2 Lightning Bolt, -1 Counterspell` |
+| Order | Cards going up, then cards going down. Within each, alphabetical by name, unknown ids last, by id |
+| Sideboard | `+1 Duress (SB)`. A card moved to the sideboard shows twice: `-1 Duress, +1 Duress (SB)` |
+| Unknown card | `+1 [arena:91482]`, as in the export |
+| New deck | `Created Esper Agent Blink (60 + 15)`, without listing the cards; `Created Esper Agent Blink (empty)` when it has none |
+| Rename | `Renamed Esper Blink → Esper Agent Blink` |
+| Change of format | `Format Historic → Timeless` |
+| Several at once | Separated by `; `, in this order: name, format, cards |
+
+The first line of a commit stays within about 72 characters, so `git log --oneline` does not
+overflow. When the changes do not fit, it reads `12 changes: +4 Sheoldred, -2 Duress, …`, and the
+body, after a blank line, lists every change, one per line. When they fit, there is no body.
+
+The deck's name is not in the message: the commit already touches the deck's own file. In a
+`git log` of the whole repository the decks mix, but that belongs to listing the versions of a
+deck, where it will be decided.
 
 #### Exporting a version
 

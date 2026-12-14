@@ -37,22 +37,27 @@ public sealed class CardLookup(
                 _downloadTried = true;
                 var cards = await download(cancellationToken);
                 _index = new StoredCardIndex(cards, clock.GetUtcNow());
-                try
-                {
-                    CardIndexFile.Save(index: _index, path: indexPath);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    return GetOffline();
-                }
-                return GetOffline();
+                return TryToSave();
             }
-            catch (Exception e) when (e is HttpRequestException or ScryfallDownloadException)
+            catch (ScryfallDownloadException)
             {
                 return GetOffline();
             }
         }
 
+        IReadOnlyDictionary<int, CardPrinting> TryToSave()
+        {
+            try
+            {
+                CardIndexFile.Save(index: _index, path: indexPath);
+                return GetOffline();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return GetOffline();
+            }
+        }
+        
         IReadOnlyDictionary<int, CardPrinting> GetOffline()
         {
             return _index == null

@@ -105,6 +105,17 @@ public sealed class CardLookupTests : IDisposable
     }
 
     [Fact]
+    public async Task Makes_no_download_when_asked_for_no_cards()
+    {
+        var lookup = Lookup(Downloading(Reanimate));
+
+        var resolved = await lookup.ResolveAsync([]);
+
+        Assert.Equal(0, _downloads);
+        Assert.Empty(resolved);
+    }
+
+    [Fact]
     public async Task Loads_the_saved_index_once()
     {
         SaveIndex(Now.AddDays(-30), Reanimate);

@@ -1,5 +1,7 @@
 using System.Globalization;
 using LibGit2Sharp;
+using MagicDiff.Cards;
+using MagicDiff.Cards.Scryfall;
 using MagicDiff.Importing;
 using MagicDiff.Logs;
 using MagicDiff.Snapshots;
@@ -7,9 +9,10 @@ using MagicDiff.Snapshots;
 namespace MagicDiff.Tests;
 
 /// <summary>
-/// The log is faked, the repository is not. The importer's job is deciding which saves reach
-/// git, so every test reads the answer back from a real repository in a fresh directory. See
-/// docs/architecture.md, under "A save is dated by Arena, not by the moment it is read".
+/// The log and the card index's download are faked, the repository is not. The importer's job is
+/// deciding which saves reach git and what each commit says, so every test reads the answer back
+/// from a real repository in a fresh directory. See docs/architecture.md, under "A save is dated by
+/// Arena, not by the moment it is read" and "The commit message".
 /// </summary>
 public sealed class LogImporterTests : IDisposable
 {
@@ -24,8 +27,26 @@ public sealed class LogImporterTests : IDisposable
         public IEnumerable<string> ReadLines() => lines;
     }
 
-    private int Import(params string[] log) =>
-        LogImporter.Import(new FakeLogSource(log), new SnapshotWriter(RepositoryPath));
+    private static readonly CardPrinting First = new(91482, "First Card", "tst", "1");
+    private static readonly CardPrinting Third = new(82116, "Third Card", "tst", "3");
+
+    private int _downloads;
+
+    private Task<IReadOnlyDictionary<int, CardPrinting>> DownloadIndex(CancellationToken cancellationToken)
+    {
+        _downloads++;
+        return Task.FromResult<IReadOnlyDictionary<int, CardPrinting>>(
+            new[] { First, Third }.ToDictionary(card => card.ArenaId));
+    }
+
+    private Task<int> Import(params string[] log) => Import(DownloadIndex, log);
+
+    private Task<int> Import(
+        Func<CancellationToken, Task<IReadOnlyDictionary<int, CardPrinting>>> download, params string[] log) =>
+        LogImporter.ImportAsync(
+            new FakeLogSource(log),
+            new SnapshotWriter(RepositoryPath),
+            new CardLookup(Path.Combine(_root, "card-index.json"), download, TimeProvider.System));
 
     // --- Building saves -------------------------------------------------------------------------
 
@@ -60,12 +81,18 @@ public sealed class LogImporterTests : IDisposable
         if (deckId is { } id) line = ReplaceOrFail(line, JeskaiId.ToString(), id.ToString());
         if (withoutFirstCard) line = ReplaceOrFail(line, FirstCard, "");
         return line;
+    }
 
-        static string ReplaceOrFail(string line, string fragment, string with)
-        {
-            Assert.Contains(fragment, line);
-            return line.Replace(fragment, with);
-        }
+    private static string WithCopies(string line, CardPrinting card, int from, int to) =>
+        ReplaceOrFail(line, Entry(card, from), Entry(card, to));
+
+    private static string Entry(CardPrinting card, int copies) =>
+        $$"""{\"cardId\":{{card.ArenaId}},\"quantity\":{{copies}}}""";
+
+    private static string ReplaceOrFail(string line, string fragment, string with)
+    {
+        Assert.Contains(fragment, line);
+        return line.Replace(fragment, with);
     }
 
     // --- Reading the result back ----------------------------------------------------------------
@@ -86,6 +113,12 @@ public sealed class LogImporterTests : IDisposable
     private int CommitsTouching(Guid deckId) =>
         InRepository(repo => repo.Commits.QueryBy(
             $"{deckId}.txt", new CommitFilter { SortBy = CommitSortStrategies.Topological }).Count());
+
+    private List<string> MessagesOldestFirst() =>
+        InRepository(repo => repo.Commits
+            .QueryBy(new CommitFilter { SortBy = CommitSortStrategies.Topological | CommitSortStrategies.Reverse })
+            .Select(commit => commit.Message.TrimEnd('\n'))
+            .ToList());
 
     /// <summary>The deck's snapshot as committed at HEAD, not as it sits on disk.</summary>
     private string CommittedSnapshot(Guid deckId) =>
@@ -113,7 +146,7 @@ public sealed class LogImporterTests : IDisposable
     // --- A first read ---------------------------------------------------------------------------
 
     [Fact]
-    public void Commits_every_save_in_the_log()
+    public async Task Commits_every_save_in_the_log()
     {
         string[] twoSaves =
         [
@@ -121,14 +154,14 @@ public sealed class LogImporterTests : IDisposable
             SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true),
         ];
 
-        var made = Import(twoSaves);
+        var made = await Import(twoSaves);
 
         Assert.Equal(2, made);
         Assert.Equal(2, CommitCount());
     }
 
     [Fact]
-    public void The_latest_save_is_what_the_history_ends_on()
+    public async Task The_latest_save_is_what_the_history_ends_on()
     {
         string[] twoSaves =
         [
@@ -136,17 +169,17 @@ public sealed class LogImporterTests : IDisposable
             SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true),
         ];
 
-        Import(twoSaves);
+        await Import(twoSaves);
 
         Assert.DoesNotContain("91482", CommittedSnapshot(JeskaiId));
     }
 
     [Fact]
-    public void Ignores_everything_in_the_log_that_is_not_a_save()
+    public async Task Ignores_everything_in_the_log_that_is_not_a_save()
     {
         var wholeFixture = File.ReadLines(Path.Combine("Fixtures", "deck-upsert-v3.log")).ToArray();
 
-        var made = Import(wholeFixture);
+        var made = await Import(wholeFixture);
 
         Assert.Equal(1, made);
     }
@@ -154,32 +187,32 @@ public sealed class LogImporterTests : IDisposable
     // --- Reading the same log again -------------------------------------------------------------
 
     [Fact]
-    public void Reading_the_same_log_again_commits_nothing()
+    public async Task Reading_the_same_log_again_commits_nothing()
     {
         string[] v1ThenV2 =
         [
             SaveLine(at: Saved),
             SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true),
         ];
-        Import(v1ThenV2);
+        await Import(v1ThenV2);
 
-        var made = Import(v1ThenV2);
+        var made = await Import(v1ThenV2);
 
         Assert.Equal(0, made);
         Assert.Equal(2, CommitCount());
     }
 
     [Fact]
-    public void Commits_only_the_saves_made_since_the_last_read()
+    public async Task Commits_only_the_saves_made_since_the_last_read()
     {
-        Import(SaveLine(at: Saved));
+        await Import(SaveLine(at: Saved));
         string[] sameLogGrown =
         [
             SaveLine(at: Saved),
             SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true),
         ];
 
-        var made = Import(sameLogGrown);
+        var made = await Import(sameLogGrown);
 
         Assert.Equal(1, made);
         Assert.Equal(2, CommitCount());
@@ -187,23 +220,23 @@ public sealed class LogImporterTests : IDisposable
     }
 
     [Fact]
-    public void A_save_in_the_same_second_as_the_last_commit_is_already_in_the_history()
+    public async Task A_save_in_the_same_second_as_the_last_commit_is_already_in_the_history()
     {
-        Import(SaveLine(at: Saved));
+        await Import(SaveLine(at: Saved));
         var doubleClick = SaveLine(at: Saved.AddMilliseconds(100), withoutFirstCard: true);
 
-        var made = Import(doubleClick);
+        var made = await Import(doubleClick);
 
         Assert.Equal(0, made);
     }
 
     [Fact]
-    public void A_save_later_in_the_same_minute_as_the_last_commit_is_new()
+    public async Task A_save_later_in_the_same_minute_as_the_last_commit_is_new()
     {
-        Import(SaveLine(at: Saved));
+        await Import(SaveLine(at: Saved));
         var fifteenSecondsLater = SaveLine(at: Saved.AddSeconds(15), withoutFirstCard: true);
 
-        var made = Import(fifteenSecondsLater);
+        var made = await Import(fifteenSecondsLater);
 
         Assert.Equal(1, made);
         Assert.DoesNotContain("91482", CommittedSnapshot(JeskaiId));
@@ -212,19 +245,19 @@ public sealed class LogImporterTests : IDisposable
     // --- One history per deck -------------------------------------------------------------------
 
     [Fact]
-    public void Each_deck_is_compared_with_its_own_history()
+    public async Task Each_deck_is_compared_with_its_own_history()
     {
-        Import(SaveLine(at: Saved.AddHours(1)));
+        await Import(SaveLine(at: Saved.AddHours(1)));
         var otherDeckSavedEarlier = SaveLine(at: Saved, deckId: OtherId);
 
-        var made = Import(otherDeckSavedEarlier);
+        var made = await Import(otherDeckSavedEarlier);
 
         Assert.Equal(1, made);
         Assert.Equal(1, CommitsTouching(OtherId));
     }
 
     [Fact]
-    public void Reading_again_after_commits_dated_out_of_order_commits_nothing()
+    public async Task Reading_again_after_commits_dated_out_of_order_commits_nothing()
     {
         string[] childOlderThanParent =
         [
@@ -232,9 +265,9 @@ public sealed class LogImporterTests : IDisposable
             SaveLine(at: Saved, deckId: OtherId),
             SaveLine(at: Saved.AddMinutes(5), deckId: OtherId, withoutFirstCard: true),
         ];
-        Import(childOlderThanParent);
+        await Import(childOlderThanParent);
 
-        var made = Import(childOlderThanParent);
+        var made = await Import(childOlderThanParent);
 
         Assert.Equal(0, made);
         Assert.Equal(3, CommitCount());
@@ -243,24 +276,79 @@ public sealed class LogImporterTests : IDisposable
     // --- Saves without a date -------------------------------------------------------------------
 
     [Fact]
-    public void Commits_a_changed_deck_saved_without_a_date()
+    public async Task Commits_a_changed_deck_saved_without_a_date()
     {
-        Import(SaveLine(at: Saved));
+        await Import(SaveLine(at: Saved));
         var changedWithoutDate = SaveLine(withoutDate: true, withoutFirstCard: true);
 
-        var made = Import(changedWithoutDate);
+        var made = await Import(changedWithoutDate);
 
         Assert.Equal(1, made);
     }
 
     [Fact]
-    public void Does_not_commit_an_unchanged_deck_saved_without_a_date()
+    public async Task Does_not_commit_an_unchanged_deck_saved_without_a_date()
     {
-        Import(SaveLine(at: Saved));
+        await Import(SaveLine(at: Saved));
         var unchangedWithoutDate = SaveLine(withoutDate: true);
 
-        var made = Import(unchangedWithoutDate);
+        var made = await Import(unchangedWithoutDate);
 
         Assert.Equal(0, made);
+    }
+
+    // --- What each commit says ------------------------------------------------------------------
+
+    [Fact]
+    public async Task Announces_the_first_save_of_a_deck_as_created()
+    {
+        var firstSave = SaveLine();
+
+        await Import(firstSave);
+
+        Assert.Equal(["Created Jeskai Stella-Copy (60 + 15)"], MessagesOldestFirst());
+        Assert.Equal(0, _downloads);
+    }
+
+    [Fact]
+    public async Task Describes_each_change_in_its_commit_message()
+    {
+        var twoMoreThirds = WithCopies(SaveLine(at: Saved.AddMinutes(5)), Third, from: 2, to: 4);
+        var oneMoreFirstAndOneLessThird = WithCopies(
+            WithCopies(SaveLine(at: Saved.AddMinutes(10)), Third, from: 2, to: 3), First, from: 4, to: 5);
+
+        await Import(SaveLine(at: Saved), twoMoreThirds, oneMoreFirstAndOneLessThird);
+
+        Assert.Equal(
+            ["Created Jeskai Stella-Copy (60 + 15)", "+2 Third Card", "+1 First Card, -1 Third Card"],
+            MessagesOldestFirst());
+    }
+
+    [Fact]
+    public async Task Commits_with_raw_ids_when_the_index_cannot_be_downloaded()
+    {
+        string[] twoSaves =
+        [
+            SaveLine(at: Saved),
+            SaveLine(at: Saved.AddMinutes(5), withoutFirstCard: true),
+        ];
+
+        var made = await Import(_ => throw new ScryfallDownloadException("Scryfall is down"), twoSaves);
+
+        Assert.Equal(2, made);
+        Assert.Equal(["Created Jeskai Stella-Copy (60 + 15)", "-4 [arena:91482]"], MessagesOldestFirst());
+    }
+
+    [Fact]
+    public async Task Skips_a_save_that_changes_nothing()
+    {
+        await Import(SaveLine(at: Saved));
+        var sameDeckLater = SaveLine(at: Saved.AddMinutes(5));
+
+        var made = await Import(sameDeckLater);
+
+        Assert.Equal(0, made);
+        Assert.Equal(1, CommitCount());
+        Assert.Equal(0, _downloads);
     }
 }

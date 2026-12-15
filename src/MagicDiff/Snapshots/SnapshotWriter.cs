@@ -15,7 +15,7 @@ public class SnapshotWriter(string repositoryPath)
     /// Returns whether a commit was made. The commit is dated <paramref name="savedAt"/>, the
     /// moment Arena recorded the save, or the current time when there is none.
     /// </summary>
-    public bool Save(Deck deck, DateTimeOffset? savedAt = null)
+    public bool Save(Deck deck, string message, DateTimeOffset? savedAt = null)
     {
         using var repository = OpenRepository(repositoryPath);
         var path = Path.Combine(repositoryPath, $"{deck.DeckId}.txt");
@@ -40,6 +40,9 @@ public class SnapshotWriter(string repositoryPath)
             repository.Commit(message, signature, signature);
         }
     }
+
+    /// <summary>The deck as committed at HEAD, or null when it has no commit.</summary>
+    public Deck? LastSaved(Guid deckId) => throw new NotImplementedException();
 
     private static Repository OpenRepository(string repositoryPath)
     {

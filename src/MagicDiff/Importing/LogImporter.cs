@@ -1,3 +1,4 @@
+using MagicDiff.Cards;
 using MagicDiff.Logs;
 using MagicDiff.Parsing;
 using MagicDiff.Snapshots;
@@ -20,11 +21,16 @@ public static class LogImporter
             var lastUpdated = writer.LastUpdateAt(deckSave.Deck);
             var isOlder = lastUpdated?.ToUnixTimeSeconds() >= deckSave.LastUpdated?.ToUnixTimeSeconds();
             if (isOlder) continue;
-            if (writer.Save(deckSave.Deck, deckSave.LastUpdated))
+            if (writer.Save(deckSave.Deck, $"Updated {deckSave.Deck.DeckId}", deckSave.LastUpdated))
             {
                 commits++;
             }
         }
         return commits;
     }
+
+    /// <summary>Returns how many commits were made, each with a message that says what changed.</summary>
+    public static Task<int> ImportAsync(ILogSource source, SnapshotWriter writer, CardLookup lookup,
+        CancellationToken cancellationToken = default) =>
+        throw new NotImplementedException();
 }

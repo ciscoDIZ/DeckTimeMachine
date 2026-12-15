@@ -71,6 +71,8 @@ public sealed class SnapshotWriterTests : IDisposable
         }
     }
 
+    private const string AnyMessage = "+1 Siege Rhino";
+
     // --- The file -------------------------------------------------------------------------------
 
     [Fact]
@@ -79,7 +81,7 @@ public sealed class SnapshotWriterTests : IDisposable
         var deck = Jeskai(Card(72308, 4));
         var renderedBytes = Encoding.UTF8.GetBytes(SnapshotFormat.Render(deck));
 
-        new SnapshotWriter(RepositoryPath).Save(deck);
+        new SnapshotWriter(RepositoryPath).Save(deck, AnyMessage);
 
         Assert.Equal(renderedBytes, File.ReadAllBytes(SnapshotPath(JeskaiId)));
     }
@@ -89,7 +91,7 @@ public sealed class SnapshotWriterTests : IDisposable
     {
         var firstRun = new SnapshotWriter(RepositoryPath);
 
-        firstRun.Save(Jeskai(Card(72308, 4)));
+        firstRun.Save(Jeskai(Card(72308, 4)), AnyMessage);
 
         Assert.True(Repository.IsValid(RepositoryPath));
     }
@@ -101,7 +103,7 @@ public sealed class SnapshotWriterTests : IDisposable
     {
         var writer = new SnapshotWriter(RepositoryPath);
 
-        var committed = writer.Save(Jeskai(Card(72308, 4)));
+        var committed = writer.Save(Jeskai(Card(72308, 4)), AnyMessage);
 
         Assert.True(committed);
         Assert.Equal(1, CommitCount());
@@ -112,9 +114,9 @@ public sealed class SnapshotWriterTests : IDisposable
     public void Does_not_commit_a_deck_that_has_not_changed()
     {
         var writer = new SnapshotWriter(RepositoryPath);
-        writer.Save(Jeskai(Card(72308, 4)));
+        writer.Save(Jeskai(Card(72308, 4)), AnyMessage);
 
-        var committed = writer.Save(Jeskai(Card(72308, 4)));
+        var committed = writer.Save(Jeskai(Card(72308, 4)), AnyMessage);
 
         Assert.False(committed);
         Assert.Equal(1, CommitCount());
@@ -124,9 +126,9 @@ public sealed class SnapshotWriterTests : IDisposable
     public void Does_not_commit_the_same_deck_sent_in_a_different_order()
     {
         var writer = new SnapshotWriter(RepositoryPath);
-        writer.Save(Jeskai(Card(72308, 4), Card(86856, 1)));
+        writer.Save(Jeskai(Card(72308, 4), Card(86856, 1)), AnyMessage);
 
-        var committed = writer.Save(Jeskai(Card(86856, 1), Card(72308, 4)));
+        var committed = writer.Save(Jeskai(Card(86856, 1), Card(72308, 4)), AnyMessage);
 
         Assert.False(committed);
     }
@@ -135,9 +137,9 @@ public sealed class SnapshotWriterTests : IDisposable
     public void Commits_again_when_the_deck_changes()
     {
         var writer = new SnapshotWriter(RepositoryPath);
-        writer.Save(Jeskai(Card(72308, 4)));
+        writer.Save(Jeskai(Card(72308, 4)), AnyMessage);
 
-        var committed = writer.Save(Jeskai(Card(72308, 3)));
+        var committed = writer.Save(Jeskai(Card(72308, 3)), AnyMessage);
 
         Assert.True(committed);
         Assert.Equal(2, CommitCount());
@@ -147,9 +149,9 @@ public sealed class SnapshotWriterTests : IDisposable
     public void A_commit_only_touches_the_deck_that_was_saved()
     {
         var writer = new SnapshotWriter(RepositoryPath);
-        writer.Save(Jeskai(Card(72308, 4)));
+        writer.Save(Jeskai(Card(72308, 4)), AnyMessage);
 
-        writer.Save(Other(Card(70205, 4)));
+        writer.Save(Other(Card(70205, 4)), AnyMessage);
 
         Assert.Equal([$"{OtherId}.txt"], PathsChangedByLatestCommit());
     }
@@ -157,12 +159,25 @@ public sealed class SnapshotWriterTests : IDisposable
     [Fact]
     public void Picks_up_an_existing_repository_instead_of_starting_over()
     {
-        new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)));
+        new SnapshotWriter(RepositoryPath).Save(Jeskai(Card(72308, 4)), AnyMessage);
         var restarted = new SnapshotWriter(RepositoryPath);
 
-        restarted.Save(Jeskai(Card(72308, 3)));
+        restarted.Save(Jeskai(Card(72308, 3)), AnyMessage);
 
         Assert.Equal(2, CommitCount());
+    }
+
+    // --- What the commit says -------------------------------------------------------------------
+
+    [Fact]
+    public void Commits_with_the_message_given()
+    {
+        var writer = new SnapshotWriter(RepositoryPath);
+
+        writer.Save(Jeskai(Card(72308, 4)), "+2 Thoughtseize, -1 Reanimate");
+
+        var message = InRepository(repo => repo.Head.Tip.Message);
+        Assert.Equal("+2 Thoughtseize, -1 Reanimate", message.TrimEnd('\n'));
     }
 
     // --- Who commits ----------------------------------------------------------------------------
@@ -172,7 +187,7 @@ public sealed class SnapshotWriterTests : IDisposable
     {
         var writer = new SnapshotWriter(RepositoryPath);
 
-        writer.Save(Jeskai(Card(72308, 4)));
+        writer.Save(Jeskai(Card(72308, 4)), AnyMessage);
 
         var (author, committer) = InRepository(repo => (repo.Head.Tip.Author.Name, repo.Head.Tip.Committer.Name));
         Assert.Equal("Deck Time Machine", author);
@@ -197,7 +212,7 @@ public sealed class SnapshotWriterTests : IDisposable
     {
         var writer = new SnapshotWriter(RepositoryPath);
 
-        writer.Save(Jeskai(Card(72308, 4)), SavedInArena);
+        writer.Save(Jeskai(Card(72308, 4)), AnyMessage, SavedInArena);
 
         var (author, committer) = LatestCommitDates();
         Assert.Equal(ToTheSecond(SavedInArena), author);
@@ -212,7 +227,7 @@ public sealed class SnapshotWriterTests : IDisposable
         var writer = new SnapshotWriter(RepositoryPath);
         var before = ToTheSecond(DateTimeOffset.UtcNow);
 
-        writer.Save(Jeskai(Card(72308, 4)), savedAt: null);
+        writer.Save(Jeskai(Card(72308, 4)), AnyMessage, savedAt: null);
 
         var after = DateTimeOffset.UtcNow;
         var (author, committer) = LatestCommitDates();
@@ -224,11 +239,60 @@ public sealed class SnapshotWriterTests : IDisposable
     public void The_save_date_stays_out_of_the_snapshot()
     {
         var writer = new SnapshotWriter(RepositoryPath);
-        writer.Save(Jeskai(Card(72308, 4)), SavedInArena);
+        writer.Save(Jeskai(Card(72308, 4)), AnyMessage, SavedInArena);
 
-        var committed = writer.Save(Jeskai(Card(72308, 4)), SavedInArena.AddDays(1));
+        var committed = writer.Save(Jeskai(Card(72308, 4)), AnyMessage, SavedInArena.AddDays(1));
 
         Assert.False(committed);
         Assert.Equal(1, CommitCount());
+    }
+
+    // --- Reading the last version back ----------------------------------------------------------
+
+    [Fact]
+    public void Reads_back_the_last_committed_version()
+    {
+        var latest = new Deck(JeskaiId, "Jeskai Control", "Historic", [Card(72308, 3)], [Card(70205, 2)]);
+        var writer = new SnapshotWriter(RepositoryPath);
+        writer.Save(Jeskai(Card(72308, 4)), AnyMessage);
+        writer.Save(latest, AnyMessage);
+
+        var lastSaved = writer.LastSaved(JeskaiId);
+
+        Assert.Equivalent(latest, lastSaved, strict: true);
+    }
+
+    [Fact]
+    public void Returns_nothing_for_a_deck_never_committed()
+    {
+        var writer = new SnapshotWriter(RepositoryPath);
+        writer.Save(Other(Card(70205, 4)), AnyMessage);
+
+        var lastSaved = writer.LastSaved(JeskaiId);
+
+        Assert.Null(lastSaved);
+    }
+
+    [Fact]
+    public void Returns_nothing_when_the_history_has_no_commits()
+    {
+        var writer = new SnapshotWriter(RepositoryPath);
+
+        var lastSaved = writer.LastSaved(JeskaiId);
+
+        Assert.Null(lastSaved);
+    }
+
+    [Fact]
+    public void Reads_the_committed_version_not_the_file_on_disk()
+    {
+        var committed = Jeskai(Card(72308, 4));
+        var writer = new SnapshotWriter(RepositoryPath);
+        writer.Save(committed, AnyMessage);
+        File.WriteAllText(SnapshotPath(JeskaiId), SnapshotFormat.Render(Jeskai(Card(72308, 1))));
+
+        var lastSaved = writer.LastSaved(JeskaiId);
+
+        Assert.Equivalent(committed, lastSaved, strict: true);
     }
 }

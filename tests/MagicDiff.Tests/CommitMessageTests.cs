@@ -166,14 +166,15 @@ public class CommitMessageTests
     public void Joins_the_name_the_format_and_the_cards_in_that_order()
     {
         var diff = Diff(
-            oldName: "Esper Blink",
+            oldName: "Blink",
+            newName: "Esper",
             oldFormat: "Historic",
             newFormat: "Timeless",
             mainDeck: [Change(Thoughtseize, +2)]);
 
         var message = CommitMessage.For(diff, Known);
 
-        Assert.Equal("Renamed Esper Blink → Esper Agent Blink; Format Historic → Timeless; +2 Thoughtseize", message);
+        Assert.Equal("Renamed Blink → Esper; Format Historic → Timeless; +2 Thoughtseize", message);
     }
 
     // --- A long message -------------------------------------------------------------------------

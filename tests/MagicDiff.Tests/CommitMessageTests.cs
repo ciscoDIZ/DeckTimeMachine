@@ -108,6 +108,19 @@ public class CommitMessageTests
     }
 
     [Fact]
+    public void Announces_a_new_deck_without_a_sideboard_with_a_zero()
+    {
+        var diff = Diff(
+            oldName: null,
+            oldFormat: null,
+            mainDeck: [Change(SiegeRhino, +4), Change(70000, +56)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("Created Esper Agent Blink (60 + 0)", message);
+    }
+
+    [Fact]
     public void Announces_a_new_deck_with_no_cards_as_empty()
     {
         var diff = Diff(oldName: null, oldFormat: null);

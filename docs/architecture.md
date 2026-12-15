@@ -383,7 +383,7 @@ with raw ids: what never waits on the index is the save, not the clock.
 | Order | The main deck, then the sideboard. Within each, cards going up, then cards going down; within those, alphabetical by name, unknown ids last, by id |
 | Sideboard | `+1 Duress (SB)`. A card moved to the sideboard shows twice: `-1 Duress, +1 Duress (SB)` |
 | Unknown card | `+1 [arena:91482]`, as in the export |
-| New deck | `Created Esper Agent Blink (60 + 15)`, without listing the cards; `Created Esper Agent Blink (empty)` when it has none |
+| New deck | `Created Esper Agent Blink (60 + 15)`, without listing the cards; `(60 + 0)` when it has no sideboard; `Created Esper Agent Blink (empty)` when it has no cards at all |
 | Rename | `Renamed Esper Blink → Esper Agent Blink` |
 | Change of format | `Format Historic → Timeless`; a format that was not known reads `unknown`, as in the snapshot |
 | Several at once | Separated by `; `, in this order: name, format, cards |

@@ -23,7 +23,7 @@ public sealed class CardLookup(
         var downloadedLessThanADayAgo = elapsed >= TimeSpan.Zero && elapsed < TimeSpan.FromDays(1);
         var idsSet = arenaIds.ToHashSet();
         var everyCardIsKnown = _index != null && idsSet.All(id => _index.Cards.ContainsKey(id));
-        if (!everyCardIsKnown && !downloadedLessThanADayAgo && !_downloadTried)
+        if (idsSet.Any() && !everyCardIsKnown && !downloadedLessThanADayAgo && !_downloadTried)
         {
             return await TryToDownload();
         }

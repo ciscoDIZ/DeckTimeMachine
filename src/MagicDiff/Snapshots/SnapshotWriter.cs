@@ -25,13 +25,13 @@ public class SnapshotWriter(string repositoryPath)
         if (repository.RetrieveStatus(path) != Unaltered)
         {
             Commands.Stage(repository, path);
-            Commit($"Updated {deck.DeckId}");
+            Commit();
             return true;
         }  
         
         return false;
         
-        void Commit(string message)
+        void Commit()
         {
             var signature = new Signature(
                 new Identity("Deck Time Machine", "deck-time-machine@localhost"), 

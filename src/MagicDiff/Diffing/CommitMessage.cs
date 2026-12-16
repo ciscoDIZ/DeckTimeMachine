@@ -8,6 +8,50 @@ namespace MagicDiff.Diffing;
 /// </summary>
 public static class CommitMessage
 {
-    public static string For(DeckDiff diff, IReadOnlyDictionary<int, CardPrinting> cards) =>
-        throw new NotImplementedException();
+    public static string For(DeckDiff diff, IReadOnlyDictionary<int, CardPrinting> cards)
+    {
+        if (diff.OldName == null)
+        {
+            var mainDeckCount = diff.MainDeck.Sum(card => card.Delta);
+            var sideboardCount = diff.Sideboard.Sum(card => card.Delta);
+            var size = mainDeckCount + sideboardCount != 0 ? $"{mainDeckCount} + {sideboardCount}" : "empty";
+            return $"Created {diff.NewName} ({size})";
+        }
+
+        List<string> parts = [];
+        if (!diff.OldName.Equals(diff.NewName))
+        {
+            parts.Add($"Renamed {diff.OldName} → {diff.NewName}");
+        }
+
+        var oldFormat = diff.OldFormat ?? "unknown";
+        var newFormat = diff.NewFormat ?? "unknown";
+        
+        if (!oldFormat.Equals(newFormat))
+        {
+            parts.Add($"Format {oldFormat} → {newFormat}");
+        }
+        List<string> changes = [.. Section(cardChanges: diff.MainDeck), ..  Section(cardChanges: diff.Sideboard, suffix: " (SB)")];
+        List<string> blocks = changes.Count > 0 ? [..parts, string.Join(", ", changes)] : parts;
+        var line = string.Join("; ", blocks);
+        return line.Length <= 72 ? line : Overflowed([..parts, ..changes]);
+        
+        IEnumerable<string> Section(IReadOnlyList<CardChange> cardChanges, string suffix = "") => cardChanges
+            .OrderBy(c => c.Delta < 0)
+            .ThenBy(c => !cards.ContainsKey(c.CardId))
+            .ThenBy(c => cards.GetValueOrDefault(c.CardId)?.Name, StringComparer.Ordinal)
+            .ThenBy(c => c.CardId)
+            .Select(c => $"{c.Delta:+0;-0} {cards.GetValueOrDefault(c.CardId)?.Name ?? $"[arena:{c.CardId}]"}{suffix}");
+        
+        string Overflowed(List<string> all)
+        {
+            var summary = $"{all.Count} changes: ";
+            foreach (var change in all)
+            {
+                if ($"{summary}{change}, …".Length > 72) break;
+                summary += $"{change}, ";
+            }
+            return $"{summary}…\n\n{string.Join("\n", all)}";
+        }
+    }
 }

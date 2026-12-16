@@ -42,7 +42,19 @@ public class SnapshotWriter(string repositoryPath)
     }
 
     /// <summary>The deck as committed at HEAD, or null when it has no commit.</summary>
-    public Deck? LastSaved(Guid deckId) => throw new NotImplementedException();
+    public Deck? LastSaved(Guid deckId)
+    {
+        using var repository = OpenRepository(repositoryPath);
+        var commitsCount = repository.Commits.Count();
+        var entry = repository.Head.Tip?[$"{deckId}.txt"];
+        
+        if (commitsCount != 0 && entry?.Target is Blob blob)
+        {
+            return SnapshotFormat.Parse(deckId: deckId, text: blob.GetContentText());
+        }
+        
+        return null;
+    }
 
     private static Repository OpenRepository(string repositoryPath)
     {

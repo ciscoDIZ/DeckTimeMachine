@@ -45,10 +45,9 @@ public class SnapshotWriter(string repositoryPath)
     public Deck? LastSaved(Guid deckId)
     {
         using var repository = OpenRepository(repositoryPath);
-        var commitsCount = repository.Commits.Count();
         var entry = repository.Head.Tip?[$"{deckId}.txt"];
         
-        if (commitsCount != 0 && entry?.Target is Blob blob)
+        if (entry?.Target is Blob blob)
         {
             return SnapshotFormat.Parse(deckId: deckId, text: blob.GetContentText());
         }

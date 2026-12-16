@@ -12,9 +12,10 @@ public class CommitMessageTests
     private static readonly CardPrinting SiegeRhino = new(58337, "Siege Rhino", "ea1", "16");
     private static readonly CardPrinting Thoughtseize = new(73905, "Thoughtseize", "akr", "127");
     private static readonly CardPrinting Reanimate = new(104871, "Reanimate", "mar", "20");
+    private static readonly CardPrinting Anduril = new(67082, "Andúril, Narsil Reforged", "trix", "6");
 
     private static readonly IReadOnlyDictionary<int, CardPrinting> Known =
-        new[] { SiegeRhino, Thoughtseize, Reanimate }.ToDictionary(card => card.ArenaId);
+        new[] { SiegeRhino, Thoughtseize, Reanimate, Anduril }.ToDictionary(card => card.ArenaId);
 
     private static DeckDiff Diff(
         IReadOnlyList<CardChange>? mainDeck = null,
@@ -62,6 +63,16 @@ public class CommitMessageTests
     }
 
     [Fact]
+    public void Sorts_by_name_whatever_the_number_of_copies()
+    {
+        var diff = Diff(mainDeck: [Change(Thoughtseize, +1), Change(Reanimate, +2)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("+2 Reanimate, +1 Thoughtseize", message);
+    }
+
+    [Fact]
     public void Shows_an_unknown_card_by_its_id_after_the_known_ones()
     {
         var diff = Diff(mainDeck: [Change(SiegeRhino, +1), Change(70000, +1), Change(91482, +1), Change(Reanimate, +1)]);
@@ -89,6 +100,16 @@ public class CommitMessageTests
         var message = CommitMessage.For(diff, Known);
 
         Assert.Equal("-1 Thoughtseize, +1 Thoughtseize (SB)", message);
+    }
+
+    [Fact]
+    public void Shows_a_card_added_to_both_sections_twice()
+    {
+        var diff = Diff(mainDeck: [Change(Thoughtseize, +1)], sideboard: [Change(Thoughtseize, +1)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("+1 Thoughtseize, +1 Thoughtseize (SB)", message);
     }
 
     // --- A new deck -----------------------------------------------------------------------------
@@ -193,6 +214,17 @@ public class CommitMessageTests
     }
 
     [Fact]
+    public void Keeps_a_message_of_exactly_72_characters_on_one_line()
+    {
+        var diff = Diff(mainDeck: [Change(70000, +1), Change(91482, +1), Change(100001, +1), Change(100002, +1)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        Assert.Equal("+1 [arena:70000], +1 [arena:91482], +1 [arena:100001], +1 [arena:100002]", message);
+        Assert.Equal(72, message.Length);
+    }
+
+    [Fact]
     public void Sums_up_a_long_message_on_a_first_line_of_at_most_72_characters()
     {
         var message = CommitMessage.For(EightUnknownCardsAdded, Known);
@@ -216,5 +248,33 @@ public class CommitMessageTests
                 "+1 [arena:100005]", "+1 [arena:100006]", "+1 [arena:100007]", "+1 [arena:100008]",
             },
             afterTheFirstLine);
+    }
+
+    [Fact]
+    public void Counts_the_rename_towards_the_length_and_the_number_of_changes()
+    {
+        var diff = Diff(
+            oldName: "Esper Blink",
+            newName: "Esper Agent Blink",
+            mainDeck: [Change(Thoughtseize, +2), Change(Reanimate, -1), Change(SiegeRhino, -4)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        var firstLine = message.Split('\n')[0];
+        Assert.Equal("4 changes: Renamed Esper Blink → Esper Agent Blink, +2 Thoughtseize, …", firstLine);
+    }
+
+    [Fact]
+    public void Keeps_a_card_with_a_comma_in_its_name_on_one_line_of_the_body()
+    {
+        var diff = Diff(
+            mainDeck: [Change(Anduril, +1), Change(Thoughtseize, +2), Change(Reanimate, -1), Change(SiegeRhino, -4)]);
+
+        var message = CommitMessage.For(diff, Known);
+
+        var body = message.Split('\n').Skip(2);
+        Assert.Equal(
+            new[] { "+1 Andúril, Narsil Reforged", "+2 Thoughtseize", "-1 Reanimate", "-4 Siege Rhino" },
+            body);
     }
 }

@@ -22,11 +22,11 @@ async Task<int> Import(string? log, string? repo, CancellationToken ct)
     var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     var appData = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckTimeMachine");
-    using var http = new HttpClient();
-    var lookup = new CardLookup(Path.Combine(appData, "card-index.json"), token =>
+    var lookup = new CardLookup(Path.Combine(appData, "card-index.json"), async token =>
     {
         Console.Error.WriteLine("Downloading the card index…");
-        return ScryfallBulkDownloader.DownloadAsync(http, token);
+        using var http = new HttpClient();
+        return await ScryfallBulkDownloader.DownloadAsync(http, token);
     }, TimeProvider.System);
     LogPlatform platform = LogPlatform.Windows;
     if (OperatingSystem.IsLinux())

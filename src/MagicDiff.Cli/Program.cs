@@ -50,8 +50,8 @@ async Task<int> Import(string? log, string? repo, CancellationToken ct)
     }
     var files = LogFiles.InReadingOrder(actualLogPath);
     var repoPath = repo ?? Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "DeckTimeMachine", "decks");
+        appData, 
+        "decks");
     try
     {
         foreach (var file in files)
@@ -67,7 +67,7 @@ async Task<int> Import(string? log, string? repo, CancellationToken ct)
     }
     catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
     {
-        Console.Error.WriteLine($"Player.log not found at {log}.");
+        Console.Error.WriteLine($"Player.log not found at {actualLogPath}.");
         return 1;
     }
 }

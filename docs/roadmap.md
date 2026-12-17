@@ -102,6 +102,12 @@ Roughly in order of expected value, not committed to:
   (Monte Carlo) comes only if that falls short. Playing the game out is out of scope: the
   decisions depend on the opponent, and the number would measure the pilot as much as the deck.
   It must say what it leaves out: mana, card selection and mulligans.
+- **Flag banned and restricted cards** — mark a version whose deck breaks its format's current
+  rules, such as four copies of a card Timeless restricts to one. Arena logs every format's rules
+  at login (`GetFormats`), but by `TitleId`, which only Arena's own card database maps to the
+  ids in a deck; reading that database would reopen the decision of 2026-12-04. Scryfall's
+  `legalities` need no new source but have no Explorer. Which route is still open; see
+  [player-log.md](player-log.md#getformats--the-rules-of-every-format-at-login).
 - **Manual checkpoints** — name a version you want to come back to, stored as a git tag.
 - **Avalonia desktop UI** — once the core logic is solid. Never before.
 - **Richer diff presentation** — additions, removals and quantity changes rendered distinctly.

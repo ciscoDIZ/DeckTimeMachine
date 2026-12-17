@@ -226,6 +226,55 @@ September one, and is what the fixture holds.
   has; that cause is unverified. Anything that seeds from `StartHook` has to skip a response
   without cards, not read it as an empty library.
 
+## `GetFormats` — the rules of every format, at login
+
+*Observed on 2026-12-17*, in both logs of the day. At login, shortly before the first
+`StartHook`, the client asks for `GetFormats` and the response lists every format Arena knows,
+with its rules: 144 of them, under `Formats`, beside a `FormatGroups` list. A deck's `Format`
+attribute is the `name` of one of them: all 81 of the player's decks matched one, `Traditional…`
+formats included.
+
+What a format carries, every key optional except the name and the quotas:
+
+| Key | What it holds | Seen in |
+| --- | --- | --- |
+| `bannedTitleIds` | Banned cards. Historic lists Ancient Tomb, Blood Moon, Brainstorm… | 79 formats |
+| `individualCardQuotas` | A maximum number of copies per card: `{"25344": {"max": 1}}`. The restricted list. | 6 formats, all of them Timeless or a variant |
+| `mainDeckQuota`, `sideBoardQuota`, `commandZoneQuota` | Deck size: `{"min": 60, "max": 250}`; Brawl is 59 + 1 commander | all 144 |
+| `suspendedTitleIds` | Suspended cards, an Alchemy notion | `TraditionalAlchemy` only |
+| `legalSets`, `allowedTitleIds`, `supressedTitleIds`, `AllowedCommanderTitleIds`, … | Not needed for a legality check; `supressedTitleIds` is not understood | — |
+
+Timeless has no `bannedTitleIds` at all. Its `individualCardQuotas` hold Channel, Demonic Tutor,
+Necropotence, Tibalt's Trickery and Vampiric Tutor, each at one copy: Timeless's restricted list.
+
+**Each format is read on its own.** `TraditionalHistoric` and `TraditionalTimeless` carried the
+same banned list as `Historic` and `Timeless`, but `TraditionalExplorer` and
+`TraditionalStandard` did not match theirs.
+
+**Nothing marks a deck as breaking these rules**, neither `StartHook` nor a save: it has to be
+worked out from the deck's cards and its format.
+
+### The ids are not card ids
+
+The lists hold **`TitleId`s**, one per card name, where a deck holds `GrpId`s, one per printing.
+Reanimate (MAR) 20 is `GrpId` 104871 and `TitleId` 4051. Nothing in the log maps one to the
+other. Two sources do:
+
+- **Arena's own card database** (see below): `Cards` has both columns. Through it, every card
+  of the player's 81 decks resolved, and the check found the one deck breaking a rule: the
+  October version of a Timeless deck held four Vampiric Tutor, and the save that took three of
+  them out on 2026-12-17 made it legal. That check counted the main deck, the sideboard and the
+  command zone together. Reading this database was declined for the card index on 2026-12-04;
+  the reasons there apply here too.
+- **Scryfall's `legalities`**, which each card of the bulk file already carries:
+  `{"historic": "banned", "timeless": "legal", …}`. No `TitleId` is needed, and the index is
+  already downloaded. But it is Scryfall's reading of Arena's rules, not Arena's: there is **no
+  `explorer` key**, Scryfall's `brawl` is Arena's `HistoricBrawl` and Arena's `Brawl` is
+  Scryfall's `standardbrawl`, and a change to a banned list reaches it after Arena has it.
+
+Either way it is **today's rules**. For an old version of a deck, what can be said is "this is not
+legal now", not "this was not legal then".
+
 ## Deck saves — `DeckUpsertDeckV3`
 
 *Observed.* Saving an edited deck in the deck builder emits one request carrying the **entire
@@ -633,7 +682,9 @@ the client the way the log is (see "No elevated privileges, ever" in
 [architecture.md](architecture.md)), its schema is undocumented and may change with any update,
 its file name changes with a hash, and it sits in the install folder, which would need a locator
 of its own on every platform. Scryfall's API is public and documented. Its one real advantage,
-Arena's own set codes, can be measured once a Scryfall index exists to compare with.
+Arena's own set codes, can be measured once a Scryfall index exists to compare with. The
+undocumented schema is also a signal, not only a risk: were Wizards willing to have the database
+read, it would at least publish the schema, as it offers a switch for the log.
 
 ## Expect it to break
 

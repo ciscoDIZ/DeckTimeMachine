@@ -12,24 +12,6 @@ namespace MagicDiff.Importing;
 /// </summary>
 public static class LogImporter
 {
-    /// <summary>Returns how many commits were made.</summary>
-    public static int Import(ILogSource source, SnapshotWriter writer)
-    {
-        int commits = 0;
-        var deckSaves = DeckUpsertParser.Parse(source.ReadLines());
-        foreach (var deckSave in deckSaves)
-        {
-            var lastUpdated = writer.LastUpdateAt(deckSave.Deck);
-            var isOlder = lastUpdated?.ToUnixTimeSeconds() >= deckSave.LastUpdated?.ToUnixTimeSeconds();
-            if (isOlder) continue;
-            if (writer.Save(deckSave.Deck, $"Updated {deckSave.Deck.DeckId}", deckSave.LastUpdated))
-            {
-                commits++;
-            }
-        }
-        return commits;
-    }
-
     /// <summary>Returns how many commits were made, each with a message that says what changed.</summary>
     public static async Task<int> ImportAsync(ILogSource source, SnapshotWriter writer, CardLookup lookup,
         CancellationToken cancellationToken = default)

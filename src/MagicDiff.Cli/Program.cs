@@ -15,7 +15,7 @@ import.SetAction((result, ct) => Import(result.GetValue(logOption), result.GetVa
 
 var root = new RootCommand("Deck Time Machine");
 root.Subcommands.Add(import);
-return root.Parse(args).Invoke();
+return await root.Parse(args).InvokeAsync();
 
 async Task<int> Import(string? log, string? repo, CancellationToken ct)
 {

@@ -55,5 +55,8 @@ public sealed record DeckDiff(
         }
     }
 
-    public bool IsEmpty => OldName == NewName && OldFormat == NewFormat && MainDeck.Count == 0 && Sideboard.Count == 0;
+    public bool IsEmpty => OldName == NewName && 
+                           OldFormat == NewFormat && 
+                           MainDeck.Count == 0 && 
+                           Sideboard.Count == 0;
 }

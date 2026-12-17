@@ -1,4 +1,6 @@
 ﻿using System.CommandLine;
+using MagicDiff.Cards;
+using MagicDiff.Cards.Scryfall;
 using MagicDiff.Importing;
 using MagicDiff.Logs;
 using MagicDiff.Snapshots;
@@ -9,15 +11,23 @@ var repoOption = new Option<string?>("--repo") { Description = "Where the histor
 var import = new Command("import", "Commit the saves the history does not have yet");
 import.Options.Add(logOption);
 import.Options.Add(repoOption);
-import.SetAction(result => Import(result.GetValue(logOption), result.GetValue(repoOption)));
+import.SetAction((result, ct) => Import(result.GetValue(logOption), result.GetValue(repoOption), ct));
 
 var root = new RootCommand("Deck Time Machine");
 root.Subcommands.Add(import);
 return root.Parse(args).Invoke();
 
-int Import(string? log, string? repo)
+async Task<int> Import(string? log, string? repo, CancellationToken ct)
 {
     var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    var appData = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckTimeMachine");
+    using var http = new HttpClient();
+    var lookup = new CardLookup(Path.Combine(appData, "card-index.json"), token =>
+    {
+        Console.Error.WriteLine("Downloading the card index…");
+        return ScryfallBulkDownloader.DownloadAsync(http, token);
+    }, TimeProvider.System);
     LogPlatform platform = LogPlatform.Windows;
     if (OperatingSystem.IsLinux())
     {
@@ -46,7 +56,7 @@ int Import(string? log, string? repo)
     {
         foreach (var file in files)
         {
-            var commits = LogImporter.Import(new FileLogSource(file), new SnapshotWriter(repoPath));
+            var commits = await LogImporter.ImportAsync(new FileLogSource(file), new SnapshotWriter(repoPath), lookup, ct);
             Console.WriteLine($"{Path.GetFileName(file)}: {commits} commits");
         }
         if (repo is null)

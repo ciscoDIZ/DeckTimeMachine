@@ -5,8 +5,8 @@ Invented fixtures are not accepted here: a parser is only trustworthy against by
 actually produced.
 
 **Provenance.** MTG Arena on Linux (Steam/Proton, app id 2141910), Unity build `6000.3.14f1`,
-captured with **Detailed Logs (Plugin Support)** enabled: `deck-import-v3.log` on 2026-12-03, the
-others on 2026-09-07. No file contains
+captured with **Detailed Logs (Plugin Support)** enabled: `deck-upsert-v3.log` on 2026-09-07,
+`deck-import-v3.log` on 2026-12-03 and `start-hook-v3.log` on 2026-12-17. No file contains
 account identifiers — the payloads were checked for e-mail addresses and for `playerId`,
 `accountId`, `userId`, `personaId`, `screenName` and `displayName` fields, and have none.
 
@@ -14,7 +14,7 @@ account identifiers — the payloads were checked for e-mail addresses and for `
 | --- | --- |
 | `deck-upsert-v3.log` | **Verbatim, unmodified.** Lines 160-168 of a session in which one deck was edited and saved. |
 | `deck-import-v3.log` | **Verbatim, unmodified.** Lines 267-271 of a session in which one deck was imported from the clipboard. |
-| `start-hook-trimmed.log` | A real `StartHook` response, **reduced by deletion only**. |
+| `start-hook-v3.log` | A real `StartHook` response and the save after it, **reduced by deletion only**. |
 | `scryfall-default-cards-sample.jsonl` | 12 whole lines of Scryfall's `default_cards` bulk file, **verbatim, in their original order**. |
 | `scryfall-bulk-data-default-cards.json` | The `default_cards` entry of Scryfall's bulk listing, **verbatim, unmodified**. |
 
@@ -44,30 +44,46 @@ instead of a numeric offset.
 
 The imported list asked for `4 Reanimate (MAR) 20`; the save holds three printings of the card.
 
-## `start-hook-trimmed.log`
+## `start-hook-v3.log`
 
-The login payload, which carries the player's whole deck library. The original is 428 KB and
-held 171 decks; committing it would be unreadable and would put the author's entire collection
-into a public repository.
+The login payload, which carries the player's whole deck library, and the first save of the same
+session. The original response is 443 KB and held 174 decks; committing it would be unreadable
+and would put the author's entire collection into a public repository.
 
-Nothing was rewritten, invented or renamed. Entries were **removed**, and only these:
+The four lines are lines 101-103 (timestamp header, `<==` correlation line, JSON body) and line
+277 (a `DeckUpsertDeckV3` request) of the session's `Player.log`, with Arena's CRLF line endings.
+The save line is **verbatim, unmodified**. In the response, nothing was rewritten, invented or
+renamed. Entries were **removed**, and only these:
 
-- **Decks reduced from 171 to 5**, chosen as one per distinct `DeckSummaries` shape. The
-  summaries are not uniform — Arena omits empty fields rather than sending them as `null` — so
-  keeping one of each preserves the property a parser is most likely to get wrong. `Decks` was
-  filtered to match the surviving ids.
-- **`InventoryInfo.Cosmetics` dropped**, along with the top-level `CardMetadataInfo`,
-  `ClientPeriodicRewards`, `TokenDefinitions`, `HomePageAchievements`, `SystemMessages`,
-  `UpdatedGraphs` and `TimewalkInfo` keys. Large, and unrelated to decks.
+- **Decks reduced from 174 to 6**, one per case a reader has to handle. `DeckSummaries` and
+  `DecksInternal` were filtered to the same ids, in their original order.
 
-Everything left is byte-for-byte what the server sent, including the three-line log structure
-(timestamp header, `<==` correlation line, JSON body on the next line).
+  | Deck | Why it is here |
+  | --- | --- |
+  | grixis control | `LastUpdated` is the `0001-01-01T00:00:00` sentinel. |
+  | Esper Agent Blink (3) | No `Sideboard` key: Arena omits empty sections. |
+  | Lurrus Tempo | A companion, and `IsCompanionValid` in its summary. |
+  | Baron Helmut Zemo | Brawl: the commander is in `CommandZone`, and the main deck has 59 cards. |
+  | Raph & Mike Reanimator | A sideboard, and the save on line 4 edits it: `+2 99609`, `-3 77761`, `+1 88914`. |
+  | `?=?Loc/Decks/Precon/Precon_TLA_StoryDeck_Book1` | A precon: `IsNetDeck`, and no `LastUpdated`. |
 
-The remaining `InventoryInfo` fields — wildcard counts, `wcTrackPosition`, `TotalVaultProgress`
-— are kept on purpose: they are in-game currency counts, not personal data, and cutting them
-would only make the payload less representative. (They were once earmarked for a
+- **Keys unrelated to decks dropped**: `InventoryInfo.Cosmetics`, and the top-level
+  `TokenDefinitions`, `CardMetadataInfo`, `ClientPeriodicRewards`, `UpdatedGraphs`,
+  `HomePageAchievements` and `PreferredCosmetics`, with the `…CacheVersion` keys of the three that
+  have one.
+
+The response was cut with a script that parses the JSON and writes it back; it was checked to
+reproduce the untrimmed response byte for byte before anything was removed, numbers included, so
+what is left is still exactly what the server sent.
+
+The remaining `InventoryInfo` fields — wildcard counts, `WcTrackPosition`, `TotalVaultProgress`,
+`CustomTokens` — are kept on purpose: they are in-game currency counts, not personal data, and
+cutting them would only make the payload less representative. (They were once earmarked for a
 deck-completion cost feature. That is not on the roadmap: it would also need to know which cards
 the player owns, and the log does not say — see [docs/player-log.md](../../../docs/player-log.md).)
+
+The later `StartHook` responses of a session carry no `DecksInternal` key at all. That case needs
+no fixture of its own: it is derived from this one by deleting the key.
 
 See [docs/player-log.md](../../../docs/player-log.md) for what any of these fields mean.
 

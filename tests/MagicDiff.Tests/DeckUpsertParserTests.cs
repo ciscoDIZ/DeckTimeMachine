@@ -69,13 +69,14 @@ public class DeckUpsertParserTests
     }
 
     [Fact]
-    public void Ignores_entries_that_are_not_deck_saves()
+    public void Reads_only_the_save_after_a_login_dump()
     {
-        var login = Fixture("start-hook-trimmed.log");
+        var loginThenSave = Fixture("start-hook-v3.log");
 
-        var saves = DeckUpsertParser.Parse(login);
+        var saves = DeckUpsertParser.Parse(loginThenSave);
 
-        Assert.Empty(saves);
+        var save = Assert.Single(saves);
+        Assert.Equal(Guid.Parse("de9da4ad-2f7c-428f-95e3-256cc4881930"), save.Deck.DeckId);
     }
 
     [Fact]

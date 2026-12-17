@@ -5,10 +5,10 @@
 Step 0 is done: real log fragments are captured and kept as test fixtures. The core can find
 Player.log, at a path it is given or where each platform keeps it, tell which files to read and
 in what order, read them while Arena holds them open, parse each deck save out of them, and
-commit the saves its history does not have yet, each dated when it was made in Arena. Nothing
-watches the log yet, there is no configuration to hold a manual path, and the commit messages do
-not say what changed. `dtm import` does all of that from the command line, and reports how many
-commits each file produced.
+commit the saves its history does not have yet, each dated when it was made in Arena. Each commit
+says what changed, with card names from Scryfall's index: `+2 Thoughtseize, -1 Reanimate`.
+Nothing watches the log yet, and there is no configuration to hold a manual path. `dtm import`
+does all of that from the command line, and reports how many commits each file produced.
 
 ## Step 0 — capture real logs (done)
 
@@ -38,7 +38,7 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [x] Accept a `LastUpdated` ending in `Z`, which is how imports write it
 - [ ] Read `StartHook` under its current names (`DecksInternal`, `DeckIdInternal`), skipping the
       responses without cards, for the initial import
-- [ ] Generate each commit's message from the diff (needs the card index)
+- [x] Generate each commit's message from the diff (needs the card index)
 - [ ] List the versions of a deck
 - [ ] Show the diff between two versions — the primary way back, since applying a couple of
       changes by hand keeps the same deck and one continuous history

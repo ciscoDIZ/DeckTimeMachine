@@ -36,7 +36,7 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [x] Build the card index from Scryfall bulk data, to show ids as names
 - [x] Commit each save not yet in the history, dated by Arena's `LastUpdated`
 - [x] Accept a `LastUpdated` ending in `Z`, which is how imports write it
-- [ ] Read `StartHook` under its current names (`DecksInternal`, `DeckIdInternal`), skipping the
+- [x] Read `StartHook` under its current names (`DecksInternal`, `DeckIdInternal`), skipping the
       responses without cards, for the initial import
 - [x] Generate each commit's message from the diff (needs the card index)
 - [ ] List the versions of a deck

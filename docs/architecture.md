@@ -144,9 +144,10 @@ deck's history.
 
 Only the player's own decks are committed. Arena's preconstructed decks arrive in the same
 payload and outnumber them, but they never change, are not the user's, and carry untranslated
-localisation keys as names. The filter is the presence of a `LastUpdated` attribute, not its
-holding a valid date, since some of the player's own decks carry a placeholder there; see
-[player-log.md](player-log.md).
+localisation keys as names. The filter is that name: a precon's starts with `?=?Loc`. It is the
+weakest of the marks a precon carries, because it depends on how the client spells an
+untranslated name; the presence of a `LastUpdated` attribute is the fallback if it ever stops
+working. See [player-log.md](player-log.md), under the warning about the `?=?Loc` prefix.
 
 **Commits are signed with a fixed tool identity**, not the user's git configuration.
 LibGit2Sharp requires an explicit `Signature` and does not fall back to a global `user.name`, so

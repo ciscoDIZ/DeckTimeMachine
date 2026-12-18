@@ -195,11 +195,22 @@ A few more things worth knowing:
 - **Precon decks are mixed in with the player's own**, and there were more of them: 93 precons
   to 78 real decks. They are trivially separable — a precon has only the `Format` attribute,
   with no `LastUpdated`, `Version`, `TileID` or `IsFavorite`, and its `Name` is an untranslated
-  localisation key such as `?=?Loc/Decks/Precon/FNM_Brawl_Kaza`. **Filter on the presence of
-  `LastUpdated`**, not on it holding a valid date: some of the player's own decks carry the
-  `0001-01-01` sentinel there (see "Timestamps"), and a validity check would drop them without
-  a trace. `IsNetDeck == true` selects the same 93 by an independent route, which makes
-  it a useful cross-check. (`DeckGetAllPreconDecksV3` separately returns the whole catalogue —
+  localisation key such as `?=?Loc/Decks/Precon/FNM_Brawl_Kaza`. Any of these marks will
+  do, and each has its trap. On `LastUpdated`, filter on its presence, not on it holding a
+  valid date: some of the player's own decks carry the `0001-01-01` sentinel there (see
+  "Timestamps"), and a validity check would drop them without a trace. On the name, match the
+  `?=?Loc` prefix and nothing longer: the rest of the path varies (`Precon/Precon_TLA_…`,
+  `Precon/CC_ANB_B`, `Precon/2022_WC/Player_GregO`, `Precon/GladiatorSpotlight_U`), and a
+  filter on `?=?Loc/Decks/Precon/Precon` let 37 of them through on 2026-12-18.
+  `IsNetDeck == true` selects the same 93 by an independent route, which makes it a useful
+  cross-check.
+
+  > **Warning.** `StartHookParser` filters on the `?=?Loc` prefix. That prefix is how the client
+  > marks a name it has not translated yet, not a documented flag, so a client update that
+  > changes it, or that starts translating precon names before logging them, would let every
+  > precon through. Checked on 2026-12-18: of the 174 decks with cards in one login, the prefix
+  > kept exactly the player's 81, the same ones the presence of `LastUpdated` keeps. If precons
+  > ever show up in the history, compare the two filters again on a fresh log. (`DeckGetAllPreconDecksV3` separately returns the whole catalogue —
   702 decks in the sample; the 93 in `StartHook` are the ones this account has been granted.)
 - **`LastPlayed` can be `0001-01-01T00:00:00`.** That is `DateTime.MinValue`, and it means the
   deck has never been played — a genuinely useful signal for telling a deck under construction

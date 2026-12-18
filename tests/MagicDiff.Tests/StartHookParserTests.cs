@@ -69,6 +69,30 @@ public class StartHookParserTests
         Assert.DoesNotContain(saves, save => save.Deck.DeckId == Precon);
     }
 
+    /// <summary>
+    /// The body the parser gets: the fixture's, with the precon renamed the way most of them are.
+    /// Its summary still has no <c>LastUpdated</c>, so the name is all that changes.
+    /// <code>
+    /// {
+    ///   "DeckSummaries": [
+    ///     …,
+    ///     { "DeckIdInternal": "6af86d5a-…", "Name": "?=?Loc/Decks/Precon/CC_ANB_B",
+    ///       "Attributes": [ { "name": "Format", "value": … } ], … }
+    ///   ],
+    ///   …
+    /// }
+    /// </code>
+    /// </summary>
+    [Fact]
+    public void Leaves_out_a_precon_whatever_its_name()
+    {
+        var precon = Lines()[2].Replace("?=?Loc/Decks/Precon/Precon_TLA_StoryDeck_Book1", "?=?Loc/Decks/Precon/CC_ANB_B");
+
+        var saves = StartHookParser.Parse(LoginWithBody(precon));
+
+        Assert.DoesNotContain(saves, save => save.Deck.DeckId == Precon);
+    }
+
     [Fact]
     public void Joins_each_deck_to_its_summary_by_id()
     {
@@ -120,6 +144,18 @@ public class StartHookParserTests
         Assert.Null(save.LastUpdated);
     }
 
+    /// <summary>
+    /// The body the parser gets: the fixture's, with the <c>DecksInternal</c> key gone. That is what the
+    /// later <c>StartHook</c> responses of a session look like.
+    /// <code>
+    /// {
+    ///   "DeckSummaries": [ { "DeckIdInternal": "331fa75f-…", "Name": "grixis control", … }, … ],
+    ///   "DecksCacheVersion": …,
+    ///   "DeckLimit": …,
+    ///   …
+    /// }
+    /// </code>
+    /// </summary>
     [Fact]
     public void Skips_a_response_without_decks()
     {
@@ -130,6 +166,25 @@ public class StartHookParserTests
         Assert.Empty(saves);
     }
 
+    /// <summary>
+    /// The body the parser gets: the fixture's, with RaphAndMike's entry cut out of <c>DecksInternal</c>.
+    /// Its summary is still there, so six summaries meet five decks.
+    /// <code>
+    /// {
+    ///   "DeckSummaries": [
+    ///     …,
+    ///     { "DeckIdInternal": "de9da4ad-…", "Name": "Raph &amp; Mike Reanimator", … },
+    ///     { "DeckIdInternal": "6af86d5a-…", "Name": "?=?Loc/Decks/Precon/…", … }
+    ///   ],
+    ///   "DecksInternal": {
+    ///     …,
+    ///     "d7890ee5-…": { "MainDeck": [ … ], … },
+    ///     "6af86d5a-…": { "MainDeck": [ … ] }
+    ///   },
+    ///   …
+    /// }
+    /// </code>
+    /// </summary>
     [Fact]
     public void Skips_a_summary_whose_deck_is_missing()
     {

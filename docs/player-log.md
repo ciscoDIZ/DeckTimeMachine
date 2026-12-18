@@ -135,8 +135,10 @@ A deck, from `Decks[deckId]`:
 }
 ```
 
-All five keys are present even when empty. `CardSkins` records the alternate art the player has
-applied — cosmetic, but it is deck state, and no plain-text decklist format can carry it.
+In September all five keys were present even when empty; by December an empty one is left out
+(see "What changed by December 2026"), so a missing section reads as empty. `CardSkins` records
+the alternate art the player has applied — cosmetic, but it is deck state, and no plain-text
+decklist format can carry it.
 
 A summary, from `DeckSummaries[]`:
 
@@ -226,8 +228,9 @@ fields that are not relevant here.
 
 ### What changed by December 2026
 
-*Observed* in ten sessions, 30 November to 3 December 2026. The description above is the
-September one, and is what the fixture holds.
+*Observed* in ten sessions, 30 November to 3 December 2026, and checked again on 17 December.
+The description above is the September one; the fixture, `start-hook-v3.log`, is the
+17 December response.
 
 - **`Decks` is now `DecksInternal`**, and each summary's `DeckId` is `DeckIdInternal`
   (`NetDeckFolderId` became `NetDeckFolderIdInternal`). `DeckUpsertDeckV3` keeps `DeckId`.
@@ -235,7 +238,12 @@ September one, and is what the fixture holds.
   responses with `DeckSummaries`, only 8 had a non-empty `DecksInternal`. `DecksCacheVersion` and
   `DeckSummariesCacheVersion` are there too, so the client presumably caches what it already
   has; that cause is unverified. Anything that seeds from `StartHook` has to skip a response
-  without cards, not read it as an empty library.
+  without cards, not read it as an empty library. A response without cards has no
+  `DecksInternal` key at all: it is not empty, it is missing.
+- **Empty sections of a deck are left out.** On 17 December, 44 of the player's 81 decks had no
+  `Sideboard` key, and `CommandZone`, `Companions` and `CardSkins` are left out the same way.
+  A missing section is an empty one. Whether `DeckUpsertDeckV3` does the same is not checked yet;
+  its parser reads a missing `Sideboard` as empty either way.
 
 ## `GetFormats` — the rules of every format, at login
 

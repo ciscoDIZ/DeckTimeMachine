@@ -62,6 +62,14 @@ Five stages, each replaceable in isolation:
    [player-log.md](player-log.md#what-changed-by-december-2026)), and those have to be skipped.
    Re-reading it on every launch is harmless, because a commit only happens when the tree
    differs.
+   Within one file, the login is imported before the saves: the importer reads the file twice,
+   `StartHook` first, and joins the two. A deck's older version only survives if it is
+   committed before the newer ones, and in every log observed the one response with cards is
+   the login's, written before any save of the session, so this is the log's own order. Should a
+   response with cards ever come mid-session, at most an intermediate version would be lost,
+   never the latest. A single pass recognising both kinds of entry would follow the log exactly,
+   at the cost of rewriting the save parser to work line by line; not worth it while that case
+   has not been seen.
 
 ## Decisions
 
@@ -206,15 +214,22 @@ returns every commit, the newest in the history first. This applies to the impor
 Within one deck the dates follow the history, because Arena saves a deck one save at a time.
 The clock fallback is the one exception. On a first import of an old log, a save without a date
 is dated now, and every later save of that deck in the same log is then older than it and gets
-skipped. That is accepted for now: no save without `LastUpdated` has been seen yet.
+skipped. No save without `LastUpdated` has been seen yet, but the login has them: a deck whose
+`LastUpdated` is the `0001-01-01` sentinel (two of the player's 81 on 2026-12-17) is seeded with
+the time of the import. If that deck is also edited in the session of the first import, the
+save is older than its seeded commit and skipped. Accepted on 2026-12-17: the two decks had not
+been touched since 2023 and 2024. The alternative is dating them with `ServerTimeInternal`, the
+moment of the login, which closes the gap but means parsing one more date, with nine decimals
+`DateTimeOffset` does not accept.
 
 On first run the repository does not exist, and the writer initialises it. On every later run,
 and the app is restarted all the time, it opens the one already there and continues its
-history. A first import is otherwise like any other: each save in the log becomes its own
-commit, dated by its `LastUpdated`, so an old log replays the decks' history one save at a
-time. There is no single initial commit. It could carry only one date, so every save in it would
-look as if it had been made at import time, and v2 would attribute every earlier match to the
-wrong version.
+history. A first import is otherwise like any other: each deck of the login becomes its own
+commit, dated by the `LastUpdated` of its summary, and each save after it another, so the
+history starts from every deck the player has, each at its last edit, and an old log replays
+what came after one save at a time. There is no single initial commit. It could carry only one
+date, so every save in it would look as if it had been made at import time, and v2 would
+attribute every earlier match to the wrong version.
 
 One branch. No remote is configured by default — this is local, private history, and the deck
 list plus its timestamps says a fair amount about what someone plays and when. It is a plain git

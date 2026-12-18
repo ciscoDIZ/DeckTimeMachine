@@ -396,6 +396,20 @@ public sealed class LogImporterTests : IDisposable
     }
 
     [Fact]
+    public async Task Dates_each_deck_of_the_login_by_its_last_update()
+    {
+        var loginOnly = Session()[..3];
+
+        await Import(loginOnly);
+
+        var seeded = InRepository(repo => repo.Commits
+            .QueryBy($"{RaphAndMike}.txt", new CommitFilter { SortBy = CommitSortStrategies.Topological })
+            .Single().Commit.Author.When);
+        Assert.Equal(DateTimeOffset.Parse("2026-10-14T20:08:44+01:00", CultureInfo.InvariantCulture), seeded);
+        Assert.Equal(TimeSpan.FromHours(1), seeded.Offset);
+    }
+
+    [Fact]
     public async Task Leaves_the_precons_out_of_the_history()
     {
         var session = Session();

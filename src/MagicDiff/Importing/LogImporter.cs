@@ -17,7 +17,8 @@ public static class LogImporter
         CancellationToken cancellationToken = default)
     {
         int commits = 0;
-        var deckSaves = DeckUpsertParser.Parse(source.ReadLines());
+        var deckSaves = StartHookParser.Parse(source.ReadLines())
+            .Concat( DeckUpsertParser.Parse(source.ReadLines()));
         foreach (var deckSave in deckSaves)
         {
             var lastUpdated = writer.LastUpdateAt(deckSave.Deck);

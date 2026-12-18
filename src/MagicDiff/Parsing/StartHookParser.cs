@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using MagicDiff.Model;
 using Microsoft.Extensions.Logging;
@@ -22,7 +21,6 @@ public class StartHookParser
                     var result = JsonSerializer.Deserialize<StartHookResult>(line, options);
                     if (result is { DecksInternal: not null })
                     {
-                        var format = new[] { "yyyy-MM-ddTHH:mm:ss.FFFFFFF'Z'", "yyyy-MM-ddTHH:mm:ss.FFFFFFFzzz" };
                         var deckSaves = result.DeckSummaries
                             .Where(w => !w.Name.StartsWith("?=?Loc"))
                             .Where(w => result.DecksInternal.ContainsKey(w.DeckIdInternal))
@@ -30,18 +28,10 @@ public class StartHookParser
                             {
                                 var inputDate = s.Attributes?
                                     .FirstOrDefault(f => f.Name == "LastUpdated")?
-                                    .Value
-                                    .Trim('"');
-                                var parseResult = DateTimeOffset.TryParseExact(
-                                    inputDate, 
-                                    format, 
-                                    CultureInfo.InvariantCulture, 
-                                    DateTimeStyles.AssumeUniversal, 
-                                    out DateTimeOffset lastUpdated
-                                );
+                                    .Value;
                                 return new DeckSave(
                                     ActionType: "",
-                                    LastUpdated: parseResult ? lastUpdated : null,
+                                    LastUpdated: ArenaDate.Parse(inputDate),
                                     Deck: new Model.Deck(
                                         DeckId: s.DeckIdInternal,
                                         Name: s.Name,

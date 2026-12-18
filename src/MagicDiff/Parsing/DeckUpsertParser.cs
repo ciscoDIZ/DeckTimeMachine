@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using MagicDiff.Model;
 using Microsoft.Extensions.Logging;
@@ -42,20 +41,9 @@ public class DeckUpsertParser
                                 .Attributes?
                                 .FirstOrDefault(a => a.Name == "LastUpdated")?
                                 .Value;
-                            inputDate = inputDate?.Trim('"');
-
-                            var format = new[] { "yyyy-MM-ddTHH:mm:ss.FFFFFFF'Z'", "yyyy-MM-ddTHH:mm:ss.FFFFFFFzzz" };
-                            var parseResult = DateTimeOffset.TryParseExact(
-                                inputDate, 
-                                format, 
-                                CultureInfo.InvariantCulture, 
-                                DateTimeStyles.AssumeUniversal, 
-                                out DateTimeOffset lastUpdated
-                            );
-                            
                             decks.Add(new DeckSave(
                                 ActionType: result.ActionType ?? string.Empty,
-                                LastUpdated: parseResult ? lastUpdated : null,
+                                LastUpdated: ArenaDate.Parse(inputDate),
                                 Deck: new Model.Deck(
                                     DeckId: result.Summary.DeckId.Value,
                                     Name: result.Summary.Name,

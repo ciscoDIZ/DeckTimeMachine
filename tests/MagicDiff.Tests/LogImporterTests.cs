@@ -351,4 +351,68 @@ public sealed class LogImporterTests : IDisposable
         Assert.Equal(1, CommitCount());
         Assert.Equal(0, _downloads);
     }
+
+    // --- The login ------------------------------------------------------------------------------
+
+    private static readonly Guid RaphAndMike = Guid.Parse("de9da4ad-2f7c-428f-95e3-256cc4881930");
+    private static readonly Guid Precon = Guid.Parse("6af86d5a-8797-4762-b90b-fa77f8b1b0f8");
+
+    /// <summary>
+    /// A whole session in four lines: the login's <c>StartHook</c> response with five of the
+    /// player's decks and one precon, then a save that edits Raph &amp; Mike. See the table in
+    /// Fixtures/README.md for why each deck is there.
+    /// <code>
+    /// [UnityCrossThreadLogger]12/17/2026 …
+    /// &lt;== StartHook(…)
+    /// { "DeckSummaries": [ grixis control, Esper Agent Blink (3), Lurrus Tempo, Baron Helmut Zemo,
+    ///                      Raph &amp; Mike Reanimator (LastUpdated 2026-10-14), a precon ],
+    ///   "DecksInternal": { … the same six … }, … }
+    /// [UnityCrossThreadLogger]==> DeckUpsertDeckV3 { … Raph &amp; Mike Reanimator, LastUpdated 2026-12-17 … }
+    /// </code>
+    /// </summary>
+    private static string[] Session() => File.ReadLines(Path.Combine("Fixtures", "start-hook-v3.log")).ToArray();
+
+    [Fact]
+    public async Task Commits_every_deck_of_the_login_and_the_save_after_it()
+    {
+        var session = Session();
+
+        var made = await Import(session);
+
+        Assert.Equal(6, made);
+        Assert.Equal(6, CommitCount());
+    }
+
+    [Fact]
+    public async Task Commits_the_login_before_the_saves_that_follow_it()
+    {
+        await Import(Session());
+
+        var messages = MessagesOldestFirst();
+
+        Assert.All(messages[..5], message => Assert.StartsWith("Created ", message));
+        Assert.DoesNotContain("Created ", messages[5]);
+        Assert.Equal(2, CommitsTouching(RaphAndMike));
+    }
+
+    [Fact]
+    public async Task Leaves_the_precons_out_of_the_history()
+    {
+        var session = Session();
+
+        await Import(session);
+
+        Assert.Equal(0, CommitsTouching(Precon));
+    }
+
+    [Fact]
+    public async Task Reading_the_same_session_again_commits_nothing()
+    {
+        await Import(Session());
+
+        var made = await Import(Session());
+
+        Assert.Equal(0, made);
+        Assert.Equal(6, CommitCount());
+    }
 }

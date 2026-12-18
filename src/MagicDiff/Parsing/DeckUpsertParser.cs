@@ -90,7 +90,7 @@ internal record Envelope(string? Request)
 internal record ParseDeckResult(
     
     string? ActionType,
-    Summary? Summary,
+    DeckUpsertSummary? Summary,
     Deck? Deck
 );
 
@@ -102,7 +102,7 @@ internal record Deck(IReadOnlyList<DeckCard> MainDeck, IReadOnlyList<DeckCard> S
 }
 
 internal record Attribute(string Name, string Value);
-internal record Summary(
+internal record DeckUpsertSummary(
     IReadOnlyList<Attribute>?  Attributes,
     Guid? DeckId,
     string Name)

@@ -608,6 +608,37 @@ A `--log` that names no file fails where the log is read, with `FileNotFoundExce
 from the first, so the CLI catches both, reports the path as the user wrote it, and exits with
 code 1.
 
+The second is `list`, which only reads:
+
+```
+dtm list [<deck>] [--repo <path>]
+```
+
+| `<deck>` | Shows | Exit code |
+| --- | --- | --- |
+| not given | every deck, the most recently saved first | 0 |
+| matches one deck | its versions, the newest first | 0 |
+| matches several | the candidates with their ids, on stderr | 1 |
+| matches none | that nothing matched, on stderr | 1 |
+
+**A deck is found by part of its name, ignoring case, or by the start of its id.** Nobody
+remembers an id, but names repeat: the player has an `Esper Agent Blink` and three numbered
+copies of it, and only the id tells apart two decks whose names contain the same text.
+
+**Several matches is a failure, although something was found.** The exit code says whether the
+command did what it was asked, and it was asked for the versions of one deck. Picking one would
+be a guess, and a script that read 0 would carry on without knowing which deck it had. A list
+with no decks at all is not a failure: the history is empty, and the command says to import
+first.
+
+**Versions are numbered from 1, the oldest**, although the list shows the newest on top. The
+number is not stored anywhere: it is the commit's position in the deck's history. Counting from
+the oldest means a new version never renumbers the others, so a number can be handed to `diff`
+and `export`. Dates are shown as Arena wrote them, not converted to the machine's zone.
+
+`DeckHistory` does the reading, apart from `SnapshotWriter`: the writer creates the repository
+when it is missing, and asking what is in the history must not.
+
 ### Testing: xUnit, and nothing else
 
 No assertion library, no mocking framework. `Assert.Equal` is sufficient, and the only real

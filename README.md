@@ -96,6 +96,25 @@ played — not only the cards you changed. See [docs/roadmap.md](docs/roadmap.md
 
 No git installation is required — versioning is done in-process through libgit2.
 
+## Usage
+
+There are no packaged builds yet, so run it from the source, with the .NET 10 SDK. Import what
+the log holds, then look at your decks:
+
+```
+dotnet run --project src/MagicDiff.Cli -- import
+dotnet run --project src/MagicDiff.Cli -- list
+```
+
+Give `list` part of a deck's name, or the start of its id, to see that deck's versions:
+
+```
+$ dotnet run --project src/MagicDiff.Cli -- list raph
+Raph & Mike Reanimator · Timeless
+  2 2026-12-17 09:38 6428d15 +1 Mana Drain, -1 Show and Tell
+  1 2026-12-17 09:33 0a8424e Created Raph & Mike Reanimator (60 + 15)
+```
+
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — how the code is laid out and why it is that way.

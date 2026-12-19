@@ -39,7 +39,7 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [x] Read `StartHook` under its current names (`DecksInternal`, `DeckIdInternal`), skipping the
       responses without cards, for the initial import
 - [x] Generate each commit's message from the diff (needs the card index)
-- [ ] List the versions of a deck
+- [x] List the versions of a deck
 - [ ] Show the diff between two versions — the primary way back, since applying a couple of
       changes by hand keeps the same deck and one continuous history
 - [ ] Copy an old version to the clipboard in Arena's import format — the blunt rollback, for
@@ -47,6 +47,7 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [ ] `link`: the user states that a reimported deck continues another, and its history follows
       (see [architecture.md](architecture.md#continuing-a-deck-after-a-revert))
 - [x] CLI `import`: find the log, read the session before and this one, commit what is new
+- [x] CLI `list`: the decks, or the versions of one, found by name or id
 - [ ] CLI covering all of the above
 
 Explicitly **not** in v1: mana curve sorting, any GUI, any card metadata beyond what a decklist

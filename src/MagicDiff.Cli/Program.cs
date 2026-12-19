@@ -144,6 +144,6 @@ int List(string? query, string? path)
         }
         return 0;
     }
-
+    Console.Error.WriteLine($"No deck matches \"{query}\".");
     return 1;
 }

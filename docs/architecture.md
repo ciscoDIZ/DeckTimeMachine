@@ -10,7 +10,7 @@ file rather than leaving the reasoning stale.
 DeckTimeMachine/
 ├── src/
 │   ├── MagicDiff/             Class library, net10.0. The core. Knows nothing about UI.
-│   └── DeckTimeMachine.Cli/   Console app, net10.0. First interface of the MVP.
+│   └── MagicDiff.Cli/         Console app, net10.0. First interface of the MVP.
 └── tests/
     └── MagicDiff.Tests/       xUnit
         └── Fixtures/          Trimmed, real Player.log fragments

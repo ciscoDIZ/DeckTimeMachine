@@ -42,6 +42,8 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [x] List the versions of a deck
 - [ ] Show the diff between two versions — the primary way back, since applying a couple of
       changes by hand keeps the same deck and one continuous history
+- [ ] Keep a Brawl deck's commander in the snapshot, written only when there is one, so the
+      files of every other deck stay as they are
 - [ ] Copy an old version to the clipboard in Arena's import format — the blunt rollback, for
       when a deck has drifted too far to patch by hand
 - [ ] `link`: the user states that a reimported deck continues another, and its history follows

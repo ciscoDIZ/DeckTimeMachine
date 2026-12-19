@@ -2,8 +2,10 @@
 
 Version control for your MTG Arena decks, while you are still building them.
 
-> **Status: pre-alpha.** The project skeleton exists; the core is not implemented yet.
-> There is nothing to install. See [docs/roadmap.md](docs/roadmap.md) for what v1 will do.
+> **Status: alpha, run from source.** Importing your decks from Arena's log and listing their
+> versions work today, from the command line. Showing the diff between two versions, copying an
+> old one to the clipboard and watching the log are next: see [docs/roadmap.md](docs/roadmap.md).
+> Developed and tested on Linux; Windows and macOS are supported in the code but not yet tried.
 
 ## The problem
 
@@ -16,8 +18,10 @@ Arena keeps no history. So Deck Time Machine keeps it for you.
 ## How it works
 
 Arena writes a local debug log (`Player.log`). Every time you *save* a deck in the deck
-builder, the client logs the full decklist. Deck Time Machine watches that file, and on each
+builder, the client logs the full decklist. Deck Time Machine reads that file, and for each
 save it writes the deck out as a plain-text snapshot and commits it to a local git repository.
+For now you run the import yourself, and Arena only keeps the log of the current session and the
+one before: import before starting Arena twice.
 
 ```
 save in Arena  ->  Player.log line  ->  snapshot file  ->  git commit
@@ -114,6 +118,11 @@ Raph & Mike Reanimator · Timeless
   2 2026-12-17 09:38 6428d15 +1 Mana Drain, -1 Show and Tell
   1 2026-12-17 09:33 0a8424e Created Raph & Mike Reanimator (60 + 15)
 ```
+
+### Known limitations
+
+- **Brawl commanders are not recorded.** A Brawl deck's cards are, but a change of commander
+  leaves no trace in its history yet.
 
 ## Documentation
 

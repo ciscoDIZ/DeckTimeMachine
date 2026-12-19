@@ -1,4 +1,5 @@
 using LibGit2Sharp;
+using MagicDiff.Model;
 
 namespace MagicDiff.Snapshots;
 
@@ -79,4 +80,10 @@ public sealed class DeckHistory(string repositoryPath)
             )
             .ToList();
     }
+
+    /// <summary>
+    /// The deck as it was in one version, by the number <see cref="Versions"/> gives it, or null when
+    /// the deck has no such version.
+    /// </summary>
+    public Deck? DeckAt(Guid deckId, int number) => throw new NotImplementedException();
 }

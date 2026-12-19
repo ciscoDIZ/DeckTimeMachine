@@ -235,6 +235,71 @@ public sealed class DeckHistoryTests : IDisposable
         Assert.Equal("2 changes: +1 Mana Drain, …", Assert.Single(versions).Message);
     }
 
+    // --- A deck in one version ------------------------------------------------------------------
+
+    /// <summary>
+    /// <code>
+    /// 1  Reanimator              Historic  1 copy of 72308
+    /// 2  Raph &amp; Mike Reanimator  Timeless  2 copies of 72308
+    /// </code>
+    /// </summary>
+    [Fact]
+    public void Reads_a_deck_as_it_was_in_a_version()
+    {
+        Save(RaphAndMike, Monday, "Reanimator", "Historic");
+        Save(RaphAndMike, Tuesday, "Raph & Mike Reanimator", "Timeless");
+
+        var deck = History.DeckAt(RaphAndMike, 1);
+
+        Assert.NotNull(deck);
+        Assert.Equal(RaphAndMike, deck.DeckId);
+        Assert.Equal("Reanimator", deck.Name);
+        Assert.Equal("Historic", deck.Format);
+        Assert.Equal([new DeckCard(72308, 1)], deck.MainDeck);
+        Assert.Empty(deck.Sideboard);
+    }
+
+    /// <summary>
+    /// The same dates out of order as in <see cref="Lists_every_version_when_dates_are_out_of_order"/>.
+    /// Each version's message repeats the name the deck had in it, so both must match.
+    /// </summary>
+    [Fact]
+    public void Reads_the_version_the_list_shows_with_that_number()
+    {
+        Save(RaphAndMike, Tuesday, "First", message: "First");
+        Save(Jeskai, Wednesday);
+        Save(Boros, Monday);
+        Save(RaphAndMike, Wednesday, "Second", message: "Second");
+
+        var read = History.Versions(RaphAndMike)
+            .Select(version => (version.Message, History.DeckAt(RaphAndMike, version.Number)?.Name));
+
+        Assert.Equal([("Second", "Second"), ("First", "First")], read);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void Has_no_deck_for_a_number_outside_the_history(int number)
+    {
+        Save(RaphAndMike, Monday);
+        Save(RaphAndMike, Tuesday);
+
+        var deck = History.DeckAt(RaphAndMike, number);
+
+        Assert.Null(deck);
+    }
+
+    [Fact]
+    public void Has_no_deck_when_there_is_no_history()
+    {
+        var deck = History.DeckAt(RaphAndMike, 1);
+
+        Assert.Null(deck);
+        Assert.False(Directory.Exists(RepositoryPath));
+    }
+
     // --- Finding a deck -------------------------------------------------------------------------
 
     [Theory]

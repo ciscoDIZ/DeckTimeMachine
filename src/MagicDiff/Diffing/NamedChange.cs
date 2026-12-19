@@ -14,5 +14,16 @@ public sealed record NamedChange(string Card, int Delta)
     /// </summary>
     public static IReadOnlyList<NamedChange> From(
         IReadOnlyList<CardChange> changes,
-        IReadOnlyDictionary<int, CardPrinting> cards) => throw new NotImplementedException();
+        IReadOnlyDictionary<int, CardPrinting> cards) => changes
+        .GroupBy(change => cards.TryGetValue(change.CardId, out var card) ? card.Name : $"[arena:{change.CardId}]")
+        .ToDictionary(
+            group => group.Key,
+            group => group.Select(change => change.Delta).Sum()
+        )
+        .Where(pair => pair.Value != 0)
+        .OrderBy(pair => pair.Value < 0)
+        .ThenBy(pair => pair.Key.StartsWith("[arena:"))
+        .ThenBy(pair => pair.Key, StringComparer.Ordinal)
+        .Select(pair => new NamedChange(Card: pair.Key, Delta: pair.Value))
+        .ToList();
 }

@@ -77,17 +77,20 @@ public sealed class DeckHistoryTests : IDisposable
         Assert.Contains(new DeckSummary(Jeskai, "Jeskai Stella-Copy", null, 1, Tuesday), decks);
     }
 
-    /// <summary>The decks are committed in an order that is neither the expected one nor its reverse.</summary>
+    /// <summary>
+    /// The expected order is not that of the commits nor that of the ids, forwards or backwards, so
+    /// only sorting by date gives it.
+    /// </summary>
     [Fact]
     public void Lists_the_most_recently_saved_deck_first()
     {
-        Save(Jeskai, Tuesday);
-        Save(RaphAndMike, Wednesday);
+        Save(RaphAndMike, Tuesday);
+        Save(Jeskai, Wednesday);
         Save(Boros, Monday);
 
         var decks = History.Decks();
 
-        Assert.Equal([RaphAndMike, Jeskai, Boros], decks.Select(deck => deck.DeckId));
+        Assert.Equal([Jeskai, RaphAndMike, Boros], decks.Select(deck => deck.DeckId));
     }
 
     [Fact]
@@ -199,6 +202,15 @@ public sealed class DeckHistoryTests : IDisposable
         Assert.Equal("Created Raph & Mike Reanimator (60 + 15)", Assert.Single(versions).Message);
     }
 
+    [Fact]
+    public void Has_no_versions_when_there_is_no_history()
+    {
+        var versions = History.Versions(RaphAndMike);
+
+        Assert.Empty(versions);
+        Assert.False(Directory.Exists(RepositoryPath));
+    }
+
     /// <summary>The seven characters <c>git log --oneline</c> shows.</summary>
     [Fact]
     public void Identifies_a_version_by_its_short_sha()
@@ -225,13 +237,16 @@ public sealed class DeckHistoryTests : IDisposable
 
     // --- Finding a deck -------------------------------------------------------------------------
 
-    [Fact]
-    public void Finds_a_deck_by_part_of_its_name_ignoring_case()
+    [Theory]
+    [InlineData("mike rean")]
+    [InlineData("Mike Rean")]
+    [InlineData("MIKE REAN")]
+    public void Finds_a_deck_by_part_of_its_name_ignoring_case(string query)
     {
         Save(RaphAndMike, Monday, "Raph & Mike Reanimator");
         Save(Jeskai, Monday, "Jeskai Stella-Copy");
 
-        var found = History.Find("mike rean");
+        var found = History.Find(query);
 
         Assert.Equal(RaphAndMike, Assert.Single(found).DeckId);
     }
@@ -248,13 +263,15 @@ public sealed class DeckHistoryTests : IDisposable
         Assert.Equal([Boros, Jeskai], found.Select(deck => deck.DeckId));
     }
 
-    [Fact]
-    public void Finds_a_deck_by_the_start_of_its_id()
+    [Theory]
+    [InlineData("de9da4ad")]
+    [InlineData("DE9DA4AD")]
+    public void Finds_a_deck_by_the_start_of_its_id(string query)
     {
         Save(RaphAndMike, Monday, "Raph & Mike Reanimator");
         Save(Jeskai, Monday, "Jeskai Stella-Copy");
 
-        var found = History.Find("de9da4ad");
+        var found = History.Find(query);
 
         Assert.Equal(RaphAndMike, Assert.Single(found).DeckId);
     }

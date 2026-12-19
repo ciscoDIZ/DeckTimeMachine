@@ -12,7 +12,7 @@ public sealed class DeckHistory(string repositoryPath)
     /// <summary>Every deck, the most recently saved first.</summary>
     public IReadOnlyList<DeckSummary> Decks()
     {
-        if (!Repository.IsValid(repositoryPath))
+        if (!IsValid())
         {
             return [];
         }
@@ -57,19 +57,12 @@ public sealed class DeckHistory(string repositoryPath)
     /// <summary>The versions of one deck, the newest first.</summary>
     public IReadOnlyList<DeckVersion> Versions(Guid deckId)
     {
-        if (!Repository.IsValid(repositoryPath))
+        if (!IsValid())
         {
             return [];
         }
         using var repository = new Repository(repositoryPath);
-        var entries = repository
-            .Commits.QueryBy(
-                $"{deckId}.txt",
-                new CommitFilter
-                {
-                    SortBy = CommitSortStrategies.Topological
-                })
-            .ToList();
+        var entries = LogEntries(deckId, repository);
        
         return entries
             .Select((s, i) => new DeckVersion(
@@ -81,9 +74,49 @@ public sealed class DeckHistory(string repositoryPath)
             .ToList();
     }
 
+    private static List<LogEntry> LogEntries(Guid deckId, Repository repository)
+    {
+        var entries = repository
+            .Commits.QueryBy(
+                $"{deckId}.txt",
+                new CommitFilter
+                {
+                    SortBy = CommitSortStrategies.Topological
+                })
+            .ToList();
+        return entries;
+    }
+
     /// <summary>
     /// The deck as it was in one version, by the number <see cref="Versions"/> gives it, or null when
     /// the deck has no such version.
     /// </summary>
-    public Deck? DeckAt(Guid deckId, int number) => throw new NotImplementedException();
+    public Deck? DeckAt(Guid deckId, int number) 
+    {
+        if (!IsValid())
+        {
+            return null;
+        }
+
+        using var repository = new Repository(repositoryPath);
+        var entries = LogEntries(deckId, repository);
+        if (number < 1|| number > entries.Count)
+        {
+            return null;
+        }
+        
+        var commit = entries[^number].Commit;
+        var entry = commit[$"{deckId}.txt"];
+        if (entry.Target is Blob blob)
+        {
+            return SnapshotFormat.Parse(deckId, blob.GetContentText());
+        }
+        
+        return null;
+    }
+
+    private bool IsValid()
+    {
+        return Repository.IsValid(repositoryPath);
+    }
 }

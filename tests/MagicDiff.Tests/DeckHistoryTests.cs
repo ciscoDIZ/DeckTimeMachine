@@ -292,6 +292,16 @@ public sealed class DeckHistoryTests : IDisposable
     }
 
     [Fact]
+    public void Has_no_deck_when_the_history_does_not_have_it()
+    {
+        Save(Jeskai, Monday);
+
+        var deck = History.DeckAt(RaphAndMike, 1);
+
+        Assert.Null(deck);
+    }
+
+    [Fact]
     public void Has_no_deck_when_there_is_no_history()
     {
         var deck = History.DeckAt(RaphAndMike, 1);

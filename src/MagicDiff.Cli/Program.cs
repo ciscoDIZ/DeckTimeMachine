@@ -32,10 +32,12 @@ async Task<int> Import(string? log, string? repo, CancellationToken ct)
     if (OperatingSystem.IsLinux())
     {
         platform = LogPlatform.Linux;
-    } else if (OperatingSystem.IsMacOS())
+    }
+    else if (OperatingSystem.IsMacOS())
     {
         platform = LogPlatform.MacOs;
     }
+
     var locator = new LogLocator(
         log,
         home,
@@ -48,21 +50,25 @@ async Task<int> Import(string? log, string? repo, CancellationToken ct)
         Console.Error.WriteLine("Player.log not found. Pass its path with --log.");
         return 1;
     }
+
     var files = LogFiles.InReadingOrder(actualLogPath);
     var repoPath = repo ?? Path.Combine(
-        appData, 
+        appData,
         "decks");
     try
     {
         foreach (var file in files)
         {
-            var commits = await LogImporter.ImportAsync(new FileLogSource(file), new SnapshotWriter(repoPath), lookup, ct);
+            var commits =
+                await LogImporter.ImportAsync(new FileLogSource(file), new SnapshotWriter(repoPath), lookup, ct);
             Console.WriteLine($"{Path.GetFileName(file)}: {commits} commits");
         }
+
         if (repo is null)
         {
             Console.WriteLine($"History kept in {repoPath}");
         }
+
         return 0;
     }
     catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)

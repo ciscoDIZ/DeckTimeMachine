@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="" width="128">
+
 # Deck Time Machine
 
 Version control for your MTG Arena decks, while you are still building them.

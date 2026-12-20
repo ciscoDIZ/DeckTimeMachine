@@ -182,13 +182,19 @@ request's `Summary`. So:
 - The commit is dated with that instant, author and committer alike, not with the clock at
   import time, and keeps Arena's offset. Converted to UTC or to the machine's zone, `git log`
   would show the player a time they never saw.
-- A save no newer than the last commit touching that deck's file is skipped: it is already in
-  the history. Git keeps whole seconds while Arena's dates carry a fraction, so both are
-  compared as whole seconds, and a save in the same second as that commit counts as already
-  there. Two saves within one second can only be a double click, which sends the same deck
-  twice: decided on 2026-12-01 that nothing worth keeping is lost by skipping the second. That
-  second is the only window: the comparison is of whole instants, not of the seconds field, which
-  within a matching minute would read 10:39:57 as already there against a commit at 10:39:42.
+- A save older than the last commit touching that deck's file is skipped: it is already in the
+  history. Git keeps whole seconds while Arena's dates carry a fraction, so both are compared as
+  whole seconds: whole instants, not the seconds field alone.
+- A save with the same date as that commit is skipped only if the deck already has a version with
+  that date and the same snapshot. The date alone cannot decide, because **a rename keeps it**
+  (see "Not every edit moves the date" in [player-log.md](player-log.md)). Every version with that
+  date counts, not only the last: the login still holds the old name, so comparing with the last
+  alone would commit the old name and then the new one again on every read. Until 2026-12-20
+  equal dates were always skipped, and a rename was lost.
+
+Two limits are accepted. A deck renamed A → B → A without touching its cards does not get the
+second A, which is already there with that date. And the commit of a rename carries the date of
+the last change of cards, the only one Arena gives.
 
 Reading the same log twice then changes nothing, and the history's timeline is Arena's own.
 

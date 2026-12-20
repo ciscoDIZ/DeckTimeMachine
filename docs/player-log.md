@@ -327,7 +327,8 @@ The inner object has three keys:
 
 - **`Deck`** — `MainDeck`, `Sideboard`, `CommandZone`, `Companions`, `CardSkins`, the same shape
   `StartHook` uses.
-- **`Summary`** — the deck's metadata, with `LastUpdated` already set to the instant of the save.
+- **`Summary`** — the deck's metadata, with `LastUpdated` already set to the instant of the save
+  when the cards change, but not on a rename (see "Not every edit moves the date").
   It carries **more fields than the `StartHook` summary**: `Mana`, `IsCompanionValid`,
   `IsNetDeck`, `NetDeckFolderId` and `checkInbox`.
 - **`ActionType`** — `"Updated"` and `"Imported"` have been observed. There may be others (a
@@ -342,6 +343,13 @@ carrying no deck contents.
 *Observed, December 2026.* Ten sessions held 49 `DeckUpsertDeckV3`, all `"Updated"`, and only
 three distinct contents. Nearly all the rest came with an `EventSetDeckV3` (47 of them),
 apparently sent when entering an event. They repeat the deck and its `LastUpdated` unchanged.
+
+### Not every edit moves the date
+
+*Observed on 2026-12-20, once.* Renaming a deck emits a `DeckUpsertDeckV3` with
+`ActionType: "Updated"`, the new `Name` and the same cards, and `LastUpdated` stays where it was:
+a deck renamed on December 20 still said `2026-12-03T10:15:32.7763498Z`, in the request and in the
+response. Editing the cards does move it. Whether changing only the format does is untested.
 
 ### Importing a deck
 
@@ -483,7 +491,7 @@ The date a deck save is committed with, so its format is pinned down exactly:
   real saves. A value whose fraction is exactly zero would presumably carry no fraction at all.
 - **It can be the `0001-01-01T00:00:00` sentinel**, on the player's own decks. Two decks in one
   `StartHook` carried it, both of them played decks with a real `LastPlayed`. It has not yet
-  been seen in a `DeckUpsertDeckV3` save, where Arena sets the field at the moment of saving.
+  been seen in a `DeckUpsertDeckV3` save.
 
 ## Resolving card IDs
 

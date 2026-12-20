@@ -23,8 +23,11 @@ public static class LogImporter
         foreach (var deckSave in deckSaves)
         {
             var lastUpdated = writer.LastUpdateAt(deckSave.Deck);
-            var isOlder = lastUpdated?.ToUnixTimeSeconds() >= deckSave.LastUpdated?.ToUnixTimeSeconds();
+            var isOlder = lastUpdated?.ToUnixTimeSeconds() > deckSave.LastUpdated?.ToUnixTimeSeconds();
             if (isOlder) continue;
+            var hasVersion = deckSave.LastUpdated is { } savedAt &&
+                             writer.HasVersion(deckSave.Deck, savedAt: savedAt);
+            if (hasVersion) continue;
             var before = writer.LastSaved(deckSave.Deck.DeckId);
             var diff = DeckDiff.Between(before: before, after: deckSave.Deck);
             if (diff.IsEmpty) continue;

@@ -291,6 +291,21 @@ public sealed class LogImporterTests : IDisposable
         Assert.Equal(2, CommitCount());
     }
 
+    /// <summary>
+    /// The same instant can be written with another offset: <c>10:39:42+01:00</c> is
+    /// <c>09:39:42+00:00</c>.
+    /// </summary>
+    [Fact]
+    public async Task Recognises_a_version_whose_date_comes_with_another_offset()
+    {
+        await Import(SaveLine(at: Saved), Renamed(SaveLine(at: Saved), "Jeskai Prowess"));
+        var oldNameInUtc = SaveLine(at: Saved.ToUniversalTime());
+
+        var made = await Import(oldNameInUtc);
+
+        Assert.Empty(made);
+    }
+
     [Fact]
     public async Task Skips_an_older_save_even_if_the_name_is_different()
     {

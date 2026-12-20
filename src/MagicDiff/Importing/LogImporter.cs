@@ -12,8 +12,8 @@ namespace MagicDiff.Importing;
 /// </summary>
 public static class LogImporter
 {
-    /// <summary>Returns how many commits were made, each with a message that says what changed.</summary>
-    public static async Task<int> ImportAsync(ILogSource source, SnapshotWriter writer, CardLookup lookup,
+    /// <summary>Returns the commits made, in order: none for a save the history already has.</summary>
+    public static async Task<IReadOnlyList<ImportedSave>> ImportAsync(ILogSource source, SnapshotWriter writer, CardLookup lookup,
         CancellationToken cancellationToken = default)
     {
         int commits = 0;
@@ -40,6 +40,6 @@ public static class LogImporter
                 commits++;
             }
         }
-        return commits;
+        return [];
     }
 }

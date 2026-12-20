@@ -104,7 +104,7 @@ async Task<int> Import(string? log, string? repo, CancellationToken ct)
         {
             var commits =
                 await LogImporter.ImportAsync(new FileLogSource(file), new SnapshotWriter(repoPath), lookup, ct);
-            Console.WriteLine($"{Path.GetFileName(file)}: {commits} commits");
+            Console.WriteLine($"{Path.GetFileName(file)}: {commits.Count} commits");
         }
 
         if (repo is null)

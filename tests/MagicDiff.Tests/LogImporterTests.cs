@@ -39,9 +39,9 @@ public sealed class LogImporterTests : IDisposable
             new[] { First, Third }.ToDictionary(card => card.ArenaId));
     }
 
-    private Task<int> Import(params string[] log) => Import(DownloadIndex, log);
+    private Task<IReadOnlyList<ImportedSave>> Import(params string[] log) => Import(DownloadIndex, log);
 
-    private Task<int> Import(
+    private Task<IReadOnlyList<ImportedSave>> Import(
         Func<CancellationToken, Task<IReadOnlyDictionary<int, CardPrinting>>> download, params string[] log) =>
         LogImporter.ImportAsync(
             new FakeLogSource(log),
@@ -156,7 +156,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(twoSaves);
 
-        Assert.Equal(2, made);
+        Assert.Equal(2, made.Count);
         Assert.Equal(2, CommitCount());
     }
 
@@ -181,7 +181,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(wholeFixture);
 
-        Assert.Equal(1, made);
+        Assert.Single(made);
     }
 
     // --- Reading the same log again -------------------------------------------------------------
@@ -198,7 +198,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(v1ThenV2);
 
-        Assert.Equal(0, made);
+        Assert.Empty(made);
         Assert.Equal(2, CommitCount());
     }
 
@@ -214,7 +214,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(sameLogGrown);
 
-        Assert.Equal(1, made);
+        Assert.Single(made);
         Assert.Equal(2, CommitCount());
         Assert.DoesNotContain("91482", CommittedSnapshot(JeskaiId));
     }
@@ -227,7 +227,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(doubleClick);
 
-        Assert.Equal(0, made);
+        Assert.Empty(made);
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(fifteenSecondsLater);
 
-        Assert.Equal(1, made);
+        Assert.Single(made);
         Assert.DoesNotContain("91482", CommittedSnapshot(JeskaiId));
     }
 
@@ -252,7 +252,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(otherDeckSavedEarlier);
 
-        Assert.Equal(1, made);
+        Assert.Single(made);
         Assert.Equal(1, CommitsTouching(OtherId));
     }
 
@@ -269,7 +269,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(childOlderThanParent);
 
-        Assert.Equal(0, made);
+        Assert.Empty(made);
         Assert.Equal(3, CommitCount());
     }
 
@@ -283,7 +283,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(changedWithoutDate);
 
-        Assert.Equal(1, made);
+        Assert.Single(made);
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(unchangedWithoutDate);
 
-        Assert.Equal(0, made);
+        Assert.Empty(made);
     }
 
     // --- What each commit says ------------------------------------------------------------------
@@ -335,7 +335,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(_ => throw new ScryfallDownloadException("Scryfall is down"), twoSaves);
 
-        Assert.Equal(2, made);
+        Assert.Equal(2, made.Count);
         Assert.Equal(["Created Jeskai Stella-Copy (60 + 15)", "-4 [arena:91482]"], MessagesOldestFirst());
     }
 
@@ -347,9 +347,58 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(sameDeckLater);
 
-        Assert.Equal(0, made);
+        Assert.Empty(made);
         Assert.Equal(1, CommitCount());
         Assert.Equal(0, _downloads);
+    }
+
+    // --- What the import reports ----------------------------------------------------------------
+
+    /// <summary>Both decks have the fixture's name, so only the id tells them apart.</summary>
+    [Fact]
+    public async Task Reports_the_deck_and_the_message_of_each_commit_in_order()
+    {
+        string[] threeSaves =
+        [
+            SaveLine(at: Saved),
+            SaveLine(at: Saved.AddMinutes(5), deckId: OtherId),
+            SaveLine(at: Saved.AddMinutes(10), withoutFirstCard: true),
+        ];
+
+        var made = await Import(threeSaves);
+
+        Assert.Equal(
+            [
+                new ImportedSave(JeskaiId, "Jeskai Stella-Copy", "Created Jeskai Stella-Copy (60 + 15)"),
+                new ImportedSave(OtherId, "Jeskai Stella-Copy", "Created Jeskai Stella-Copy (60 + 15)"),
+                new ImportedSave(JeskaiId, "Jeskai Stella-Copy", "-4 First Card"),
+            ],
+            made);
+    }
+
+    /// <summary>
+    /// Two changes whose names do not fit in 72 characters, so the commit's message has a body:
+    /// <code>
+    /// 2 changes: +1 Asmoranomardicadaistinaculdacar, …
+    ///
+    /// +1 Asmoranomardicadaistinaculdacar
+    /// +1 Jötun Grunt, Keeper of a Very Long Name
+    /// </code>
+    /// </summary>
+    [Fact]
+    public async Task Reports_only_the_first_line_of_a_long_message()
+    {
+        IReadOnlyDictionary<int, CardPrinting> longNames = new Dictionary<int, CardPrinting>
+        {
+            [First.ArenaId] = First with { Name = "Asmoranomardicadaistinaculdacar" },
+            [Third.ArenaId] = Third with { Name = "Jötun Grunt, Keeper of a Very Long Name" },
+        };
+        var oneMoreOfEach = WithCopies(
+            WithCopies(SaveLine(at: Saved.AddMinutes(5)), Third, from: 2, to: 3), First, from: 4, to: 5);
+
+        var made = await Import(_ => Task.FromResult(longNames), SaveLine(at: Saved), oneMoreOfEach);
+
+        Assert.Equal("2 changes: +1 Asmoranomardicadaistinaculdacar, …", made.LastOrDefault()?.Message);
     }
 
     // --- The login ------------------------------------------------------------------------------
@@ -379,7 +428,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(session);
 
-        Assert.Equal(6, made);
+        Assert.Equal(6, made.Count);
         Assert.Equal(6, CommitCount());
     }
 
@@ -426,7 +475,7 @@ public sealed class LogImporterTests : IDisposable
 
         var made = await Import(Session());
 
-        Assert.Equal(0, made);
+        Assert.Empty(made);
         Assert.Equal(6, CommitCount());
     }
 }

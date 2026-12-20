@@ -86,6 +86,14 @@ public sealed class LogImporterTests : IDisposable
     private static string WithCopies(string line, CardPrinting card, int from, int to) =>
         ReplaceOrFail(line, Entry(card, from), Entry(card, to));
 
+    private static string Renamed(string line, string name) =>
+        ReplaceOrFail(line, """\"Name\":\"Jeskai Stella-Copy\",""", $$"""\"Name\":\"{{name}}\",""");
+
+    private static string WithFormat(string line, string format) =>
+        ReplaceOrFail(line,
+            """{\"name\":\"Format\",\"value\":\"Timeless\"}""",
+            $$"""{\"name\":\"Format\",\"value\":\"{{format}}\"}""");
+
     private static string Entry(CardPrinting card, int copies) =>
         $$"""{\"cardId\":{{card.ArenaId}},\"quantity\":{{copies}}}""";
 
@@ -220,17 +228,6 @@ public sealed class LogImporterTests : IDisposable
     }
 
     [Fact]
-    public async Task A_save_in_the_same_second_as_the_last_commit_is_already_in_the_history()
-    {
-        await Import(SaveLine(at: Saved));
-        var doubleClick = SaveLine(at: Saved.AddMilliseconds(100), withoutFirstCard: true);
-
-        var made = await Import(doubleClick);
-
-        Assert.Empty(made);
-    }
-
-    [Fact]
     public async Task A_save_later_in_the_same_minute_as_the_last_commit_is_new()
     {
         await Import(SaveLine(at: Saved));
@@ -240,6 +237,69 @@ public sealed class LogImporterTests : IDisposable
 
         Assert.Single(made);
         Assert.DoesNotContain("91482", CommittedSnapshot(JeskaiId));
+    }
+
+    // --- Changes that keep the date -------------------------------------------------------------
+
+    /// <summary>
+    /// Arena does not move <c>LastUpdated</c> when only the name changes:
+    /// <code>
+    /// login   LastUpdated 2026-12-03T10:15:32.7763498Z   DTM import test
+    /// save    LastUpdated 2026-12-03T10:15:32.7763498Z   DTM import test (name changes)
+    /// </code>
+    /// </summary>
+    [Fact]
+    public async Task Commits_a_rename_that_keeps_the_date()
+    {
+        await Import(SaveLine(at: Saved));
+        var renamed = Renamed(SaveLine(at: Saved), "Jeskai Prowess");
+
+        var made = await Import(renamed);
+
+        Assert.Equal([new ImportedSave(JeskaiId, "Jeskai Prowess", "Renamed Jeskai Stella-Copy → Jeskai Prowess")], made);
+    }
+
+    [Fact]
+    public async Task Commits_a_change_of_format_that_keeps_the_date()
+    {
+        await Import(SaveLine(at: Saved));
+        var otherFormat = WithFormat(SaveLine(at: Saved), "Historic");
+
+        var made = await Import(otherFormat);
+
+        Assert.Equal([new ImportedSave(JeskaiId, "Jeskai Stella-Copy", "Format Timeless → Historic")], made);
+    }
+
+    /// <summary>
+    /// Both versions have the same date, so the date alone cannot tell that the old name is
+    /// already in the history. Compared only with the last commit, every read would add two:
+    /// one back to the old name and one to the new.
+    /// </summary>
+    [Fact]
+    public async Task Reading_a_rename_that_keeps_the_date_again_commits_nothing()
+    {
+        string[] oldNameThenNew =
+        [
+            SaveLine(at: Saved),
+            Renamed(SaveLine(at: Saved), "Jeskai Prowess"),
+        ];
+        await Import(oldNameThenNew);
+
+        var made = await Import(oldNameThenNew);
+
+        Assert.Empty(made);
+        Assert.Equal(2, CommitCount());
+    }
+
+    [Fact]
+    public async Task Skips_an_older_save_even_if_the_name_is_different()
+    {
+        await Import(SaveLine(at: Saved));
+        var olderWithOtherName = Renamed(SaveLine(at: Saved.AddMinutes(-5)), "Jeskai Prowess");
+
+        var made = await Import(olderWithOtherName);
+
+        Assert.Empty(made);
     }
 
     // --- One history per deck -------------------------------------------------------------------

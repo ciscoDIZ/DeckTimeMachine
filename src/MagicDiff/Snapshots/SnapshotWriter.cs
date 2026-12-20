@@ -55,6 +55,12 @@ public class SnapshotWriter(string repositoryPath)
         return null;
     }
 
+    /// <summary>
+    /// Whether the deck already has a commit dated in the same second as <paramref name="savedAt"/>
+    /// with this same snapshot. Any of its commits counts, not only the last one.
+    /// </summary>
+    public bool HasVersion(Deck deck, DateTimeOffset savedAt) => throw new NotImplementedException();
+
     private static Repository OpenRepository(string repositoryPath)
     {
         if (!Repository.IsValid(repositoryPath))

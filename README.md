@@ -113,7 +113,8 @@ dotnet run --project src/MagicDiff.Cli -- import
 dotnet run --project src/MagicDiff.Cli -- list
 ```
 
-Give `list` part of a deck's name, or the start of its id, to see that deck's versions:
+`import` says which decks it saved and what changed in each. Give `list` part of a deck's name, or
+the start of its id, to see that deck's versions:
 
 ```
 $ dotnet run --project src/MagicDiff.Cli -- list raph

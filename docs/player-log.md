@@ -346,7 +346,7 @@ apparently sent when entering an event. They repeat the deck and its `LastUpdate
 
 ### Not every edit moves the date
 
-*Observed on 2026-12-20, once.* Renaming a deck emits a `DeckUpsertDeckV3` with
+*Observed on 2026-12-20, twice on the same deck.* Renaming a deck emits a `DeckUpsertDeckV3` with
 `ActionType: "Updated"`, the new `Name` and the same cards, and `LastUpdated` stays where it was:
 a deck renamed on December 20 still said `2026-12-03T10:15:32.7763498Z`, in the request and in the
 response. Editing the cards does move it. Whether changing only the format does is untested.

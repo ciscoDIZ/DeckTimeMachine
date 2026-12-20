@@ -8,7 +8,7 @@ in what order, read them while Arena holds them open, parse each deck save out o
 commit the saves its history does not have yet, each dated when it was made in Arena. Each commit
 says what changed, with card names from Scryfall's index: `+2 Thoughtseize, -1 Reanimate`.
 Nothing watches the log yet, and there is no configuration to hold a manual path. `dtm import`
-does all of that from the command line, and reports how many commits each file produced.
+does all of that from the command line, and reports which decks it committed and what changed.
 `dtm list` shows the decks and their versions, and `dtm diff` what changed between two of them.
 
 ## Step 0 — capture real logs (done)
@@ -31,7 +31,7 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [x] Read the log (`ILogSource`, `FileShare.ReadWrite`)
 - [x] Read `Player-prev.log` before `Player.log`, so saves from a session the tool missed are
       not lost when Arena rotates the log
-- [ ] Say which decks an import committed, by id, not only how many commits it made
+- [x] Say which decks an import committed, by id, not only how many commits it made
 - [ ] CLI `watch`: import, then watch the log for new saves (watcher with polling fallback)
 - [ ] Offer to start `watch` at login when installing, and undo it when uninstalling (see
       [architecture.md](architecture.md#watching-in-the-background))

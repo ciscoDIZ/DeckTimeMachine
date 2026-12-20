@@ -259,7 +259,7 @@ with nothing in this rule changing. Configuration is already needed for the manu
 the remote goes in the same file.
 
 A clone needs nothing else to carry on. Commits are dated by Arena, and the importer skips any
-save not newer than the deck's last commit, so the first import after a clone picks up where the
+save its history already has, so the first import after a clone picks up where the
 other machine stopped, with no duplicates.
 
 What it has to get right:
@@ -632,9 +632,19 @@ dtm import [--log <path>] [--repo <path>]
 3. **Import** each into the repository. `--repo` overrides the default location (see "The
    repository: where it lives and how it is organised"); it is also how a first run against a
    real log is tried without touching the real history.
-4. **Report** how many commits each file produced, and exit with 0. Without `--repo`, it also
-   says where the history is: the user did not choose that place, and needs it to open the
-   history with `git` or to back it up.
+4. **Report** how many commits each file produced and, under that, one line per commit, and exit
+   with 0. Without `--repo`, it also says where the history is: the user did not choose that
+   place, and needs it to open the history with `git` or to back it up.
+
+```
+Player-prev.log: 0 commits
+Player.log: 1 commit
+  8334138 DTM import test (name changes)  Renamed DTM import test → DTM import test (name changes)
+```
+
+Each line has the short id, the name the deck has in that save, and the first line of the commit's
+message. The id is the one `list` and `diff` take, so the next command can be typed from it. A
+first import prints a line for every deck too: it happens once, and shows what was found.
 
 A `--log` that names no file fails where the log is read, with `FileNotFoundException`, or with
 `DirectoryNotFoundException` when its folder does not exist either. The second does not derive

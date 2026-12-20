@@ -50,7 +50,7 @@ The minimum that is actually a product. Without the diff there is no product at 
       files of every other deck stay as they are
 - [ ] Copy an old version to the clipboard in Arena's import format — the blunt rollback, for
       when a deck has drifted too far to patch by hand
-- [ ] `link`: the user states that a reimported deck continues another, and its history follows
+- [ ] Link a reimported deck to the one it came from, by a mark the export leaves in its name
       (see [architecture.md](architecture.md#continuing-a-deck-after-a-revert))
 - [x] CLI `import`: find the log, read the session before and this one, commit what is new
 - [x] CLI `list`: the decks, or the versions of one, found by name or id
@@ -101,8 +101,7 @@ Roughly in order of expected value, not committed to:
   [architecture.md](architecture.md#the-history-on-another-machine).
 - **A small web view and API** — an idea, not a plan: a separate project, in any language, that
   reads the history from its remote. The snapshot format would become its contract.
-- **Suggest the link** — when an imported deck has the cards of an exported version, ask whether
-  it continues that deck. Needs the card index.
+- **`link` by hand** — for a deck imported without the export's mark that does continue another.
 - **Odds of assembling the pieces, per turn** — to compare versions of a deck without match
   noise. The user declares recipes, such as `Entomb + (Reanimate | Persist)`, kept outside the
   snapshot and applied to every version; several recipes for one goal count as "at least one",
@@ -131,7 +130,8 @@ that shows it.
 
 - **Does importing produce a new `deck_id`?** Answered on 2026-12-03: yes, and the save says
   `"Imported"` without saying from what (see [player-log.md](player-log.md#importing-a-deck)).
-  It forks by default, which is what going back to an old plan wants; `link` is for the rest.
+  It forks, which is what going back to an old plan wants; for the rest, the export marks the
+  name (see [architecture.md](architecture.md#continuing-a-deck-after-a-revert)).
   The fixture is `deck-import-v3.log`.
 - **Which source for the card index, Scryfall or Arena's own database?** Settled on 2026-12-04:
   Scryfall (see [player-log.md](player-log.md#arenas-own-card-database)). Still open: how many

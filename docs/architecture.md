@@ -462,14 +462,37 @@ clipboard itself.
 
 #### Continuing a deck after a revert
 
-An import creates a deck with a new `DeckId`, and nothing in the log ties it to the original. For
+An import creates a deck with a new `DeckId`, and nothing Arena adds ties it to the original. For
 going back to an old plan that is what is wanted; for undoing a change it cuts one history in
-two. Guessing the origin from names or similarity fails on real decks. **The user stating it is
-not guessing**, so that is the way:
+two. Guessing the origin from names or similarity fails on real decks. So **the export says it, in
+the only field that survives the trip: the name**. Decided on 2026-12-20, when Arena was seen to
+keep it whole:
 
 ```
-dtm link <new> <original>
+Name Raph & Mike Reanimator [de9da4a.0a8424e]
+                             deck    version
 ```
+
+The mark is the short id of the deck and the short id of the version's commit. The commit alone
+would identify both, but its id can change if the history is deleted and imported again, and the
+deck's does not. The data itself is not in the mark: whoever reads it has the history.
+
+| The mark names | The importer |
+| --- | --- |
+| a deck and one of its versions | links the new deck to it, from that version |
+| only a deck it knows | links them, without a version of origin |
+| nothing it knows, or more than one deck | treats it as a new deck, like a name without a mark |
+
+- **The deck is always saved.** The mark only decides whether it is linked; skipping it would
+  lose versions.
+- **The mark is left out of the name that is saved**, so taking it off later in Arena is not a
+  change. The link is recorded when the import is read and does not depend on the name after that.
+- **Exporting without the mark** is how an old version comes back as a deck of its own.
+- **The import says that the old deck is still in Arena**, where two copies are easy to confuse and
+  count towards the deck limit. It is advice: deleting it there does not touch its history here,
+  and keeping it breaks nothing.
+
+How the link is kept:
 
 - **Files are never merged.** Each deck keeps its `{deck_id}.txt`. A file versioned in the same
   repository records "this deck continues that one, from this commit"; listing and diffing follow
@@ -478,11 +501,15 @@ dtm link <new> <original>
   and the importer, which compares dates per file, would skip good ones.
 - **A match belongs to the deck it was played with**; totals add up along the chain.
 
-Later, the tool can suggest the link: it records what it exports and, when an `"Imported"` save
-has the same cards as an exported version, asks. It never links on its own. Cards are compared by
-name and total copies, since an import can change printings; for the same reason a diff groups
-printings of one card when it is shown (see "The CLI, and every interface after it"). Marking the name (`Jeskai [dtm:3f2a]`) would
-work too, and is rejected: it is ugly, and the suggestion does not need it.
+An import can change printings and the format: one line of `Reanimate` came back as three
+printings, and Arena chose `Historic`. The first diff along the chain can therefore show a change
+of format the player did not make; printings are grouped by name (see "The CLI, and every interface
+after it").
+
+This replaces a `dtm link <new> <original>` typed by hand, and suggesting the link by comparing
+cards. Marking the name had been rejected as ugly; it is also the only way that needs neither a
+guess nor a second command, and the mark can be removed. `link` would still serve a deck that was
+imported without a mark, if that turns out to be needed.
 
 ### Match results are attributed by timestamp, not by bookkeeping
 

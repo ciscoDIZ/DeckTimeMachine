@@ -4,9 +4,10 @@
 
 Version control for your MTG Arena decks, while you are still building them.
 
-> **Status: alpha, run from source.** Importing your decks from Arena's log and listing their
-> versions work today, from the command line. Showing the diff between two versions, copying an
-> old one to the clipboard and watching the log are next: see [docs/roadmap.md](docs/roadmap.md).
+> **Status: alpha, run from source.** Importing your decks from Arena's log, listing their
+> versions and showing what changed between two of them work today, from the command line. Copying
+> an old version to the clipboard and watching the log are next: see
+> [docs/roadmap.md](docs/roadmap.md).
 > Developed and tested on Linux; Windows and macOS are supported in the code but not yet tried.
 
 ## The problem
@@ -119,6 +120,17 @@ $ dotnet run --project src/MagicDiff.Cli -- list raph
 Raph & Mike Reanimator · Timeless
   2 2026-12-17 09:38 6428d15 +1 Mana Drain, -1 Show and Tell
   1 2026-12-17 09:33 0a8424e Created Raph & Mike Reanimator (60 + 15)
+```
+
+`diff` shows the last change of a deck, or what changed between two of those numbers. The order
+matters: from 2 to 1, it tells you what to change in Arena to go back.
+
+```
+$ dotnet run --project src/MagicDiff.Cli -- diff raph 2 1
+Raph & Mike Reanimator · 2 → 1
+Deck
++1 Show and Tell
+-1 Mana Drain
 ```
 
 ### Known limitations

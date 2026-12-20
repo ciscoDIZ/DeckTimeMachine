@@ -475,7 +475,7 @@ dtm link <new> <original>
 Later, the tool can suggest the link: it records what it exports and, when an `"Imported"` save
 has the same cards as an exported version, asks. It never links on its own. Cards are compared by
 name and total copies, since an import can change printings; for the same reason a diff groups
-printings of one card when it is shown. Marking the name (`Jeskai [dtm:3f2a]`) would
+printings of one card when it is shown (see "The CLI, and every interface after it"). Marking the name (`Jeskai [dtm:3f2a]`) would
 work too, and is rejected: it is ugly, and the suggestion does not need it.
 
 ### Match results are attributed by timestamp, not by bookkeeping
@@ -665,6 +665,49 @@ and `export`. Dates are shown as Arena wrote them, not converted to the machine'
 
 `DeckHistory` does the reading, apart from `SnapshotWriter`: the writer creates the repository
 when it is missing, and asking what is in the history must not.
+
+The third is `diff`, which finds its deck as `list` does, with the same messages when it cannot:
+
+```
+dtm diff <deck> [<from> [<to>]] [--repo <path>]
+```
+
+| Numbers given | Compares |
+| --- | --- |
+| none | the last two versions: the latest change |
+| `<from>` | that version with the last one: everything since |
+| `<from> <to>` | the first with the second |
+
+```
+$ dtm diff raph 1 2
+Raph & Mike Reanimator · 1 → 2
+Deck
++1 Mana Drain
+-1 Show and Tell
+```
+
+**The order matters.** It always reads from the first version to the second, so `dtm diff raph 2 1`
+lists what to do in Arena to go back from 2 to 1. Going back by hand is what the diff is for, and
+it needs no option of its own.
+
+**Printings of a card are added up, by name.** Arena's id belongs to a printing, so swapping a
+Counterspell for another with different art is `-1` and `+1` of the same card to `DeckDiff`, and no
+change to whoever plays the deck. `NamedChange.From` adds them up and drops what comes to zero; when
+nothing else is left, the command says `Only printings changed.` Adding by name is safe because a
+name is a card's identity in the rules, and the index holds every name in English. The snapshot
+still keeps the exact printing.
+
+**Each section is added up apart.** Moving a card to the sideboard is `-1` in one and `+1` in the
+other: added together they would cancel out, and the change would disappear. A section without
+changes is not shown. A new name or format goes above the cards, as in the commit message.
+
+**A version that does not exist is a failure**, on stderr and with exit code 1, and so is asking for
+the latest change of a deck with one version. Comparing a version with itself is not: it says
+`No changes.` and exits with 0, because the command did what it was asked.
+
+`DeckHistory.DeckAt` reads a deck as it was in a version, by the number `list` shows. `diff` never
+writes to the history, but a card the index does not know can make it download the index again,
+under the same limit as an import.
 
 ### Testing: xUnit, and nothing else
 

@@ -9,6 +9,7 @@ commit the saves its history does not have yet, each dated when it was made in A
 says what changed, with card names from Scryfall's index: `+2 Thoughtseize, -1 Reanimate`.
 Nothing watches the log yet, and there is no configuration to hold a manual path. `dtm import`
 does all of that from the command line, and reports how many commits each file produced.
+`dtm list` shows the decks and their versions, and `dtm diff` what changed between two of them.
 
 ## Step 0 — capture real logs (done)
 
@@ -43,7 +44,7 @@ The minimum that is actually a product. Without the diff there is no product at 
       responses without cards, for the initial import
 - [x] Generate each commit's message from the diff (needs the card index)
 - [x] List the versions of a deck
-- [ ] Show the diff between two versions — the primary way back, since applying a couple of
+- [x] Show the diff between two versions — the primary way back, since applying a couple of
       changes by hand keeps the same deck and one continuous history
 - [ ] Keep a Brawl deck's commander in the snapshot, written only when there is one, so the
       files of every other deck stay as they are
@@ -53,6 +54,7 @@ The minimum that is actually a product. Without the diff there is no product at 
       (see [architecture.md](architecture.md#continuing-a-deck-after-a-revert))
 - [x] CLI `import`: find the log, read the session before and this one, commit what is new
 - [x] CLI `list`: the decks, or the versions of one, found by name or id
+- [x] CLI `diff`: what changed between two versions, or how to go back
 - [ ] CLI covering all of the above
 
 Explicitly **not** in v1: mana curve sorting, any GUI, any card metadata beyond what a decklist

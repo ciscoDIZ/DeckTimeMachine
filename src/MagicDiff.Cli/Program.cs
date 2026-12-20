@@ -6,7 +6,8 @@ using MagicDiff.Importing;
 using MagicDiff.Logs;
 using MagicDiff.Snapshots;
 
-var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeckTimeMachine");
+var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    "DeckTimeMachine");
 var lookup = new CardLookup(Path.Combine(appData, "card-index.json"), async token =>
 {
     Console.Error.WriteLine("Downloading the card index…");
@@ -52,12 +53,12 @@ diff.Arguments.Add(fromArgument);
 diff.Arguments.Add(toArgument);
 diff.Options.Add(repoOption);
 diff.SetAction((result, ct) => Diff(
-        query: result.GetValue(diffDeckArgument)!, 
-        from: result.GetValue(fromArgument), 
-        to: result.GetValue(toArgument), 
-        path: result.GetValue(repoOption),
-        ct: ct)
-    );
+    query: result.GetValue(diffDeckArgument)!,
+    from: result.GetValue(fromArgument),
+    to: result.GetValue(toArgument),
+    path: result.GetValue(repoOption),
+    ct: ct)
+);
 
 var root = new RootCommand("Deck Time Machine");
 root.Subcommands.Add(import);
@@ -66,11 +67,10 @@ root.Subcommands.Add(diff);
 return await root.Parse(args).InvokeAsync();
 
 
-
 async Task<int> Import(string? log, string? repo, CancellationToken ct)
 {
     var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-   
+
     LogPlatform platform = LogPlatform.Windows;
     if (OperatingSystem.IsLinux())
     {
@@ -128,7 +128,7 @@ int List(string? query, string? path)
     var history = new DeckHistory(path ?? Path.Combine(
         appData,
         "decks"));
-    
+
     if (query == null)
     {
         var deckSummaries = history.Decks();
@@ -137,6 +137,7 @@ int List(string? query, string? path)
             Console.WriteLine("No decks yet. Run dtm import first.");
             return 0;
         }
+
         var nameWidth = deckSummaries.Max(deck => deck.Name.Length);
         var formatWidth = deckSummaries.Max(deck => Format(deck).Length);
         foreach (var deckSummary in deckSummaries)
@@ -145,7 +146,7 @@ int List(string? query, string? path)
             var result = $"{deckSummary.LastSaved:yyyy-MM-dd HH:mm} " +
                          $"{deckSummary.Name.PadRight(nameWidth)} " +
                          $"{Format(deckSummary).PadRight(formatWidth)} " +
-                         $"{deckSummary.Versions, 5} {versions}";
+                         $"{deckSummary.Versions,5} {versions}";
             Console.WriteLine(result);
         }
 
@@ -157,12 +158,14 @@ int List(string? query, string? path)
     {
         return 1;
     }
+
     Console.WriteLine($"{deck.Name} · {Format(deck)}");
     var deckVersions = history.Versions(deck.DeckId);
     foreach (var version in deckVersions)
     {
         Console.WriteLine($"{version.Number,3} {version.SavedAt:yyyy-MM-dd HH:mm} {version.Sha} {version.Message}");
     }
+
     return 0;
 }
 
@@ -176,26 +179,30 @@ async Task<int> Diff(string query, int? from, int? to, string? path, Cancellatio
     {
         return 1;
     }
+
     var start = from ?? deckSummary.Versions - 1;
     var end = to ?? deckSummary.Versions;
     var deckFrom = history.DeckAt(deckSummary.DeckId, start);
     var deckTo = history.DeckAt(deckSummary.DeckId, end);
     if (deckFrom == null)
     {
-        var message = from is null 
+        var message = from is null
             ? $"\"{deckSummary.Name}\" has only one version"
             : $"\"{deckSummary.Name}\" has no version {start}";
         Console
             .Error
             .WriteLine(message);
         return 1;
-    } if (deckTo == null)
+    }
+
+    if (deckTo == null)
     {
         Console
             .Error
             .WriteLine($"\"{deckSummary.Name}\" has no version {end}");
         return 1;
     }
+
     Console.WriteLine($"{deckSummary.Name} · {start} → {end}");
     var deckDiff = DeckDiff.Between(deckFrom, deckTo);
     if (deckDiff.IsEmpty)
@@ -203,23 +210,34 @@ async Task<int> Diff(string query, int? from, int? to, string? path, Cancellatio
         Console.WriteLine("No changes.");
         return 0;
     }
-    if (deckDiff.OldName != deckDiff.NewName) 
+
+    if (deckDiff.OldName != deckDiff.NewName)
         Console.WriteLine($"Renamed {deckDiff.OldName} → {deckDiff.NewName}");
-    if (deckDiff.OldFormat != deckDiff.NewFormat) 
+    if (deckDiff.OldFormat != deckDiff.NewFormat)
         Console.WriteLine($"Format {deckDiff.OldFormat ?? "unknown"} → {deckDiff.NewFormat ?? "unknown"}");
     var cardIds = deckDiff.MainDeck.Concat(deckDiff.Sideboard).Select(change => change.CardId);
     var cards = await lookup.ResolveAsync(cardIds, ct);
     var mainDeck = NamedChange.From(deckDiff.MainDeck, cards);
     var sideboard = NamedChange.From(deckDiff.Sideboard, cards);
+    if (mainDeck.Count == 0 && sideboard.Count == 0
+                            && deckDiff.OldName == deckDiff.NewName && deckDiff.OldFormat == deckDiff.NewFormat)
+    {
+        Console.WriteLine("Only printings changed.");
+        return 0;
+    }
+
     PrintSection("Deck", mainDeck);
     PrintSection("Sideboard", sideboard);
     return 0;
 
     void PrintSection(string section, IReadOnlyList<NamedChange> changes)
     {
-        if (changes is not { Count: > 0 }) return;
+        if (changes.Count == 0) return;
         Console.WriteLine(section);
-        PrintChanges(changes: changes);
+        foreach (var cardChange in changes)
+        {
+            Console.WriteLine($"{cardChange.Delta:+0;-0} {cardChange.Card}");
+        }
     }
 }
 
@@ -233,22 +251,15 @@ DeckSummary? FindDeck(DeckHistory history, string query)
         {
             Console.Error.WriteLine($"{deckSummary.DeckId.ToString()[.. 7]} {deckSummary.Name}");
         }
+
         return null;
     }
-    
+
     if (findResult.Count == 1)
     {
         return findResult[0];
-        
     }
+
     Console.Error.WriteLine($"No deck matches \"{query}\".");
     return null;
-}
-
-void PrintChanges(IReadOnlyList<NamedChange> changes)
-{
-    foreach (var cardChange in changes)
-    {
-        Console.WriteLine($"{cardChange.Delta:+0;-0} {cardChange.Card}");
-    }
 }

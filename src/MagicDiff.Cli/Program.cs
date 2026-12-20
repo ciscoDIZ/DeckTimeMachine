@@ -102,9 +102,16 @@ async Task<int> Import(string? log, string? repo, CancellationToken ct)
     {
         foreach (var file in files)
         {
-            var commits =
+            var saves =
                 await LogImporter.ImportAsync(new FileLogSource(file), new SnapshotWriter(repoPath), lookup, ct);
-            Console.WriteLine($"{Path.GetFileName(file)}: {commits.Count} commits");
+            var commits = saves.Count == 1 ? "commit" : "commits";
+            Console.WriteLine($"{Path.GetFileName(file)}: {saves.Count} {commits}");
+            if (saves.Count == 0) continue;
+            var nameWidth = saves.Max(save => save.Deck.Length);
+            foreach (var save in saves)
+            {
+                Console.WriteLine($"  {save.DeckId.ToString()[..7]} {save.Deck.PadRight(nameWidth)}  {save.Message}");
+            }
         }
 
         if (repo is null)

@@ -548,6 +548,33 @@ the parser's; it writes `Format: unknown` (see the snapshot format above).
 produce events that reach it. A polling fallback — compare size and mtime every few seconds —
 is cheap and removes a failure mode that would otherwise be very hard for a user to diagnose.
 
+### Watching in the background
+
+*Decided on 2026-12-20, not built yet.* Watching will be a command, `dtm watch`, and it runs like
+any other program: in the foreground, until it is stopped.
+
+- **It starts with an import**, the same one `dtm import` does, and only then begins to watch. That
+  picks up what was saved while it was not running, and repeats nothing, because the import skips
+  what the history already has.
+- **It does not have to be instant.** The log keeps every save of its session, not only the last
+  one, and the session before stays in `Player-prev.log`. A save made in between is lost only if
+  Arena starts twice with no import in the meantime. Then the deck still comes back with the next
+  login, but as it is by then, without the versions in between.
+- **Running in the background is the system's job.** Each one already has a way to start a program
+  when the user logs in: a systemd user service on Linux, a scheduled task or the Startup folder on
+  Windows, a launch agent on macOS. Turning `dtm` into a service of its own would mean writing that
+  three times.
+- **Starting at login is offered by the installer, never assumed.** The program reads another
+  program's files and stays resident, so the user says yes first. All three are set up for the user
+  and not for the machine, so none needs administrator (see *No elevated privileges, ever* below).
+- **Uninstalling removes the automatic start and never the history.** The history is the user's
+  decks, not part of the program.
+
+Two things are still open. One is whether the installer writes those entries itself or calls a
+command such as `dtm autostart on`, which would also serve whoever downloads the binary alone, and
+the desktop UI. The other is what happens when `watch` and an `import` run by hand write to the
+repository at the same moment: the CLI does not handle that error today.
+
 ### Reading a file Arena is writing
 
 `FileLogSource` opens the log with `FileShare.ReadWrite | FileShare.Delete`. Arena holds

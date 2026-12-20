@@ -30,7 +30,10 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [x] Read the log (`ILogSource`, `FileShare.ReadWrite`)
 - [x] Read `Player-prev.log` before `Player.log`, so saves from a session the tool missed are
       not lost when Arena rotates the log
-- [ ] Watch the log for new saves (watcher with polling fallback)
+- [ ] Say which decks an import committed, by id, not only how many commits it made
+- [ ] CLI `watch`: import, then watch the log for new saves (watcher with polling fallback)
+- [ ] Offer to start `watch` at login when installing, and undo it when uninstalling (see
+      [architecture.md](architecture.md#watching-in-the-background))
 - [x] Extract deck update entries and parse them into a deck model
 - [x] Write deterministic plain-text snapshots, one file per deck, cards stored by Arena id
 - [x] Build the card index from Scryfall bulk data, to show ids as names

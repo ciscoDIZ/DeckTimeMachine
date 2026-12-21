@@ -12,8 +12,19 @@ public static class SnapshotFormat
 {
     public static string Render(Deck deck)
     {
-        IEnumerable<string> lines = 
-            new List<string>([$"Name: {deck.Name}", $"Format: {deck.Format ?? "unknown"}"])
+        IEnumerable<string> lines =
+            new List<string>([$"Name: {deck.Name}", $"Format: {deck.Format ?? "unknown"}"]);
+        if (deck.Commander.Count > 0)
+        {
+            lines = lines.Concat(Section("Commander", deck.Commander));
+        }
+
+        if (deck.Companion.Count > 0)
+        {
+            lines = lines.Concat(Section("Companion", deck.Companion));
+        }
+
+        lines = lines
             .Concat(Section("Deck", deck.MainDeck))
             .Concat(Section("Sideboard", deck.Sideboard));
 
@@ -25,30 +36,40 @@ public static class SnapshotFormat
             .OrderBy(c => c.CardId);
 
         static IEnumerable<string> Section(string header, IEnumerable<DeckCard> cards) =>
-            new [] {"", header}.Concat(Normalize(cards).Select(card => $"{card.Quantity} {card.CardId}"));
+            new[] { "", header }.Concat(Normalize(cards).Select(card => $"{card.Quantity} {card.CardId}"));
     }
 
     public static Deck Parse(Guid deckId, string text)
     {
         var lines = text.Split('\n');
         var next = 0;
-      
-        var name = Field("Name: ");                                                                                                                                                                                                                                                                                  
-        var format = Field("Format: ");                                                                                                                                                                                                                                                                              
-        var mainDeck = Section("Deck");                                                                                                                                                                                                                                                                              
-        var sideboard = Section("Sideboard"); 
-        if (next != lines.Length - 1) throw Broken();  
-      
+
+        var name = Field("Name: ");
+        var format = Field("Format: ");
+        var commander = HasSection("Commander") 
+            ? Section("Commander")
+            : [];
+        var companion = HasSection("Companion") ? Section("Companion") : [];
+        var mainDeck = Section("Deck");
+        var sideboard = Section("Sideboard");
+        if (next != lines.Length - 1) throw Broken();
+
         return new(
-            DeckId: deckId, 
-            Name: name, 
-            Format: format == "unknown" ? null : format, 
-            MainDeck: mainDeck, 
+            DeckId: deckId,
+            Name: name,
+            Format: format == "unknown" ? null : format,
+            MainDeck: mainDeck,
             Sideboard: sideboard
-        );
+        )
+        {
+            Companion = companion,
+            Commander = commander
+        };
         string Line() => next < lines.Length ? lines[next++] : throw Broken();
+
         string Field(string prefix) =>
             Line() is var line && line.StartsWith(prefix) ? line[prefix.Length..] : throw Broken();
+
         List<DeckCard> Section(string header)
         {
             if (Line() != "" || Line() != header) throw Broken();
@@ -56,10 +77,19 @@ public static class SnapshotFormat
             while (next < lines.Length && lines[next] != "") cards.Add(Card(Line()));
             return cards;
         }
+
         DeckCard Card(string line) => line.Split(' ') is [var quantity, var id]
             ? new DeckCard(Number(id), Number(quantity))
             : throw Broken();
+
         static int Number(string s) => int.Parse(s, NumberStyles.None, CultureInfo.InvariantCulture);
         FormatException Broken() => new($"The snapshot of deck {deckId} is not one Render wrote, near line {next}.");
+
+        bool HasSection(string section)
+        {
+            return lines[next] ==
+                string.Empty && lines[next + 1] ==
+                section && lines[next + 2] != string.Empty;
+        }
     }
 }

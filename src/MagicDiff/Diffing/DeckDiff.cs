@@ -23,6 +23,8 @@ public sealed record DeckDiff(
     {
         var mainDeckChanges = Changes(before?.MainDeck, after.MainDeck);
         var sideboardChanges = Changes(before?.Sideboard, after.Sideboard);
+        var commanderChanges = Changes(before?.Commander, after.Commander);
+        var companionChanges = Changes(before?.Companion, after.Companion);
 
         return new DeckDiff(
             OldName: before?.Name,
@@ -31,7 +33,11 @@ public sealed record DeckDiff(
             NewFormat: after.Format,
             MainDeck: mainDeckChanges,
             Sideboard: sideboardChanges
-        );
+        )
+        {
+            Commander = commanderChanges,
+            Companion = companionChanges
+        };
 
         List<CardChange> Changes(IReadOnlyList<DeckCard>? beforeCards, IReadOnlyList<DeckCard> afterCards)
         {
@@ -62,5 +68,7 @@ public sealed record DeckDiff(
     public bool IsEmpty => OldName == NewName && 
                            OldFormat == NewFormat && 
                            MainDeck.Count == 0 && 
-                           Sideboard.Count == 0;
+                           Sideboard.Count == 0 &&
+                           Commander.Count == 0 &&
+                           Companion.Count == 0;
 }

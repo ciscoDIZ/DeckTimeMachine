@@ -329,6 +329,29 @@ public class CommitMessageTests
         Assert.Equal("Created Lurrus Tempo (60 + 15)", message);
     }
 
+    /// <summary>
+    /// Arena puts the companion in the sideboard too, so the same change is in both sections. In
+    /// the sideboard it is one more card, in name order.
+    /// </summary>
+    [Fact]
+    public void Sorts_a_new_companion_by_name_among_the_sideboard()
+    {
+        var diff = Diff(
+            sideboard: [Change(Reanimate, +1), Change(Lurrus, +1), Change(Thoughtseize, -2)],
+            companion: [Change(Lurrus, +1)]);
+
+        var message = CommitMessage.For(diff, KnownWithLeaders);
+
+        Assert.Equal(
+            [
+                "+1 Lurrus of the Dream-Den (companion)",
+                "+1 Lurrus of the Dream-Den (SB)",
+                "+1 Reanimate (SB)",
+                "-2 Thoughtseize (SB)",
+            ],
+            message.Split('\n')[2..]);
+    }
+
     [Fact]
     public void Names_the_commander_and_the_companion_that_change_before_the_other_cards()
     {

@@ -225,6 +225,9 @@ public class SnapshotFormatTests
     [InlineData("Name: Jeskai Stella-Copy\nFormat: Brawl\n\nCommander\n\nDeck\n\nSideboard\n")]
     [InlineData("Name: Jeskai Stella-Copy\nFormat: HistoricBrawl\n\nCompanion\n1 71293\n\nCommander\n1 104982\n\nDeck\n\nSideboard\n")]
     [InlineData("Name: Jeskai Stella-Copy\nFormat: Brawl\n\nDeck\n\nCommander\n1 104982\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Brawl\n\nCommander")]
     public void Rejects_text_it_did_not_render(string text)
     {
         Assert.Throws<FormatException>(() => SnapshotFormat.Parse(AnyId, text));

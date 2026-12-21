@@ -46,10 +46,8 @@ public static class SnapshotFormat
 
         var name = Field("Name: ");
         var format = Field("Format: ");
-        var commander = HasSection("Commander") 
-            ? Section("Commander")
-            : [];
-        var companion = HasSection("Companion") ? Section("Companion") : [];
+        var commander = Optional("Commander");
+        var companion = Optional("Companion");
         var mainDeck = Section("Deck");
         var sideboard = Section("Sideboard");
         if (next != lines.Length - 1) throw Broken();
@@ -84,12 +82,12 @@ public static class SnapshotFormat
 
         static int Number(string s) => int.Parse(s, NumberStyles.None, CultureInfo.InvariantCulture);
         FormatException Broken() => new($"The snapshot of deck {deckId} is not one Render wrote, near line {next}.");
-
-        bool HasSection(string section)
+        
+        List<DeckCard> Optional(string header)
         {
-            return lines[next] ==
-                string.Empty && lines[next + 1] ==
-                section && lines[next + 2] != string.Empty;
+            if (lines.AsSpan(next) is not ["", var found, ..] || found != header) return [];
+            var cards = Section(header);
+            return cards.Count > 0 ? cards : throw Broken();
         }
     }
 }

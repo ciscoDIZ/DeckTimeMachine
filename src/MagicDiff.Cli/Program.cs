@@ -232,12 +232,9 @@ async Task<int> Diff(string query, int? from, int? to, string? path, Cancellatio
     var companion = NamedChange.From(deckDiff.Companion, cards);
     var mainDeck = NamedChange.From(deckDiff.MainDeck, cards);
     var sideboard = NamedChange.From(deckDiff.Sideboard, cards);
-    var hasNoCardChanges =
-                commander.Count == 0
-                && companion.Count == 0 && mainDeck.Count == 0
-                && sideboard.Count == 0
-                && deckDiff.OldName == deckDiff.NewName
-                && deckDiff.OldFormat == deckDiff.NewFormat;
+    var hasNoCardChanges = commander.Count == 0 && companion.Count == 0 && mainDeck.Count == 0 &&
+                           sideboard.Count == 0 && deckDiff.OldName == deckDiff.NewName &&
+                           deckDiff.OldFormat == deckDiff.NewFormat;
     if (hasNoCardChanges)
     {
         Console.WriteLine("Only printings changed.");

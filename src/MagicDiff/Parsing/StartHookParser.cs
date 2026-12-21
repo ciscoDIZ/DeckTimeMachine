@@ -38,7 +38,12 @@ public class StartHookParser
                                         Format: s.Attributes?.FirstOrDefault(f => f.Name == "Format")?.Value,
                                         MainDeck: [.. result.DecksInternal[s.DeckIdInternal].MainDeck ?? []],
                                         Sideboard: [.. result.DecksInternal[s.DeckIdInternal].Sideboard ?? []]
-                                    ));
+                                    )
+                                    {  
+                                        Commander = [.. result.DecksInternal[s.DeckIdInternal].CommandZone ?? []], 
+                                        Companion = [.. result.DecksInternal[s.DeckIdInternal].Companions ?? []]
+                                        
+                                    });
                             }).ToList();
                         return deckSaves;
                     }
@@ -75,4 +80,8 @@ internal record StartHookSummary(
     public Guid DeckIdInternal { get; } = DeckIdInternal;
     public string Name { get; } = Name;
 }
-internal record DeckInternal(IReadOnlyList<DeckCard>? MainDeck, IReadOnlyList<DeckCard>? Sideboard);
+internal record DeckInternal(
+    IReadOnlyList<DeckCard>? MainDeck, 
+    IReadOnlyList<DeckCard>? Sideboard, 
+    IReadOnlyList<DeckCard>? CommandZone, 
+    IReadOnlyList<DeckCard>? Companions);

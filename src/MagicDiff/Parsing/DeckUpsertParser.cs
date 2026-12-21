@@ -53,7 +53,11 @@ public class DeckUpsertParser
                                         .FirstOrDefault(a => a.Name == "Format")?
                                         .Value,
                                     MainDeck: result.Deck.MainDeck,
-                                    Sideboard: result.Deck.Sideboard ?? new List<DeckCard>()))
+                                    Sideboard: result.Deck.Sideboard ?? new List<DeckCard>())
+                                {
+                                    Commander = [.. result.Deck.CommandZone ?? []],
+                                    Companion = [.. result.Deck.Companions ?? []]
+                                })
                             );
                         }
                     }
@@ -82,11 +86,17 @@ internal record ParseDeckResult(
     Deck? Deck
 );
 
-internal record Deck(IReadOnlyList<DeckCard> MainDeck, IReadOnlyList<DeckCard> Sideboard)
+internal record Deck(
+    IReadOnlyList<DeckCard> MainDeck, 
+    IReadOnlyList<DeckCard> Sideboard, 
+    IReadOnlyList<DeckCard> CommandZone, 
+    IReadOnlyList<DeckCard> Companions)
 {
   
     public IReadOnlyList<DeckCard>? MainDeck { get; } = MainDeck;
     public IReadOnlyList<DeckCard>? Sideboard { get; } = Sideboard;
+    public IReadOnlyList<DeckCard>? CommandZone { get; } = CommandZone;
+    public IReadOnlyList<DeckCard>? Companions { get; } = Companions;
 }
 
 internal record Attribute(string Name, string Value);

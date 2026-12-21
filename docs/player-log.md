@@ -136,7 +136,16 @@ A deck, from `Decks[deckId]`:
 ```
 
 In September all five keys were present even when empty; by December an empty one is left out
-(see "What changed by December 2026"), so a missing section reads as empty. `CardSkins` records
+(see "What changed by December 2026"), so a missing section reads as empty. A save still sends
+them all, empty ones as `[]`.
+
+**`CommandZone` holds a Brawl deck's commander**, outside `MainDeck`: 59 cards and a commander in
+`Brawl`, 99 and a commander in `HistoricBrawl`, both seen in the player's decks. **`Companions`
+holds the companion, which is also in `Sideboard`**: seen in Timeless decks, where the sideboard
+lists it among its fifteen. Whether a Brawl deck with a companion does the same is not checked.
+Arena's export puts both sections before `Deck`, under the headers `Commander` and `Companion`.
+
+`CardSkins` records
 the alternate art the player has applied — cosmetic, but it is deck state, and no plain-text
 decklist format can carry it.
 
@@ -242,8 +251,9 @@ The description above is the September one; the fixture, `start-hook-v3.log`, is
   `DecksInternal` key at all: it is not empty, it is missing.
 - **Empty sections of a deck are left out.** On 17 December, 44 of the player's 81 decks had no
   `Sideboard` key, and `CommandZone`, `Companions` and `CardSkins` are left out the same way.
-  A missing section is an empty one. Whether `DeckUpsertDeckV3` does the same is not checked yet;
-  its parser reads a missing `Sideboard` as empty either way.
+  A missing section is an empty one. `DeckUpsertDeckV3` does not do the same: on 21 December its
+  saves sent an empty `Sideboard` and `Companions` as `[]`. Both parsers read a missing section
+  as empty either way.
 
 ## `GetFormats` — the rules of every format, at login
 
@@ -272,6 +282,22 @@ same banned list as `Historic` and `Timeless`, but `TraditionalExplorer` and
 
 **Nothing marks a deck as breaking these rules**, neither `StartHook` nor a save: it has to be
 worked out from the deck's cards and its format.
+
+### Format names are Arena's, not the client's
+
+A deck's `Format` is the `name` Arena keeps for the format, and for Brawl it is not the one its
+client shows. Historic Brawl was renamed to just "Brawl" in December 2023, a name the
+sixty-card Standard format had used before it; the client follows the rename, the log does not.
+
+| In the log | Shown in the client | Deck |
+| --- | --- | --- |
+| `Brawl` | Standard Brawl | 59 cards and a commander |
+| `HistoricBrawl` | Brawl | 99 cards and a commander |
+
+*Observed on 2026-12-21*: the player's one `Brawl` deck holds 60 cards with its commander, a
+deck imported as Brawl of a hundred was saved as `HistoricBrawl`, and the log of the day says
+`HistoricBrawl` 143 times, in queue and starter deck names among others. Anything that shows a
+format to a person needs this table; anything that stores one keeps Arena's name.
 
 ### The ids are not card ids
 

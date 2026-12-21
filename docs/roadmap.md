@@ -10,6 +10,7 @@ says what changed, with card names from Scryfall's index: `+2 Thoughtseize, -1 R
 Nothing watches the log yet, and there is no configuration to hold a manual path. `dtm import`
 does all of that from the command line, and reports which decks it committed and what changed.
 `dtm list` shows the decks and their versions, and `dtm diff` what changed between two of them.
+A Brawl deck's commander and a deck's companion are recorded too, each in a section of its own.
 
 ## Step 0 — capture real logs (done)
 
@@ -46,8 +47,8 @@ The minimum that is actually a product. Without the diff there is no product at 
 - [x] List the versions of a deck
 - [x] Show the diff between two versions — the primary way back, since applying a couple of
       changes by hand keeps the same deck and one continuous history
-- [ ] Keep a Brawl deck's commander in the snapshot, written only when there is one, so the
-      files of every other deck stay as they are
+- [x] Keep a Brawl deck's commander and a deck's companion in the snapshot, written only when
+      there is one, so the files of every other deck stay as they are
 - [ ] Copy an old version to the clipboard in Arena's import format — the blunt rollback, for
       when a deck has drifted too far to patch by hand
 - [ ] Link a reimported deck to the one it came from, by a mark the export leaves in its name
@@ -114,7 +115,11 @@ Roughly in order of expected value, not committed to:
   at login (`GetFormats`), but by `TitleId`, which only Arena's own card database maps to the
   ids in a deck; reading that database would reopen the decision of 2026-12-04. Scryfall's
   `legalities` need no new source but have no Explorer. Which route is still open; see
-  [player-log.md](player-log.md#getformats--the-rules-of-every-format-at-login).
+  [player-log.md](player-log.md#getformats--the-rules-of-every-format-at-login). The export
+  needs the same rules before copying a deck, and they vary along more than one axis: size,
+  copies, a sideboard of fifteen or, in best of one, of seven (to be confirmed in the client), a
+  commander. Small rules combined per format are the idea to try first, rather than one class
+  per format.
 - **Manual checkpoints** — name a version you want to come back to, stored as a git tag.
 - **Avalonia desktop UI** — once the core logic is solid. Never before.
 - **Richer diff presentation** — additions, removals and quantity changes rendered distinctly.

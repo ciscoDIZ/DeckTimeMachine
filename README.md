@@ -136,8 +136,8 @@ Deck
 
 ### Known limitations
 
-- **Brawl commanders are not recorded.** A Brawl deck's cards are, but a change of commander
-  leaves no trace in its history yet.
+- **Alternate card art is not recorded.** Arena keeps it with the deck, but no plain-text
+  decklist can carry it, so going back to a version brings back its cards, not their art.
 
 ## Documentation
 

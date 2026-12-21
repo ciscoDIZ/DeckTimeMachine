@@ -325,6 +325,22 @@ step removed: Arena ids are public, and Scryfall resolves any of them at `/cards
 - **`Deck` and `Sideboard` sections, both always written, even when empty.** A fixed structure
   keeps the rendering free of special cases. Both empty is a real snapshot: a deck just created
   in Arena is saved before it holds a card.
+- **`Commander` and `Companion` sections before `Deck`, written only when they have cards.**
+  That is where Arena's own export puts them. Written only with cards, every deck without them
+  keeps the exact bytes it always had: adding the sections rewrote no snapshot of the history.
+  A Brawl deck's commander is not counted in `Deck`; a companion is in `Companion` and, as
+  Arena keeps it, in `Sideboard` too.
+
+  ```
+  Name: Dr Doom Historic Brawl
+  Format: HistoricBrawl
+
+  Commander
+  1 104990
+
+  Deck
+  …
+  ```
 - **Sorted by id, numerically.** Arena promises no order in a save: if its order leaked into the
   file, saving an unchanged deck would make a commit. An id sorts without any card data, and as
   a number, since as text `100` < `86856` < `9`: sorting the formatted lines would pass with ids
@@ -350,8 +366,7 @@ it shows up as one. Do not remove it on the grounds that the name is already kno
 The snapshot is deliberately a partial view. Arena also stores per-deck cosmetics — alternate
 card art in particular — which no plain-text decklist format can express, and which this project
 therefore does not preserve. That is a known limitation, accepted in exchange for a file format
-anyone can read. The same goes, in v1, for the `CommandZone` and `Companions` lists of a save:
-the parser does not read them, so a Brawl deck's snapshot does not show its commander.
+anyone can read.
 
 #### Reading a snapshot back
 
@@ -367,6 +382,16 @@ deck. Three details keep `Parse(Render(deck))` equal to the deck:
 - **The name is everything after `Name: `**, colons included: a deck can be called
   `Plan B: Reanimator`.
 - **Numbers are read with the invariant culture**, as they are written.
+
+Two more rules come from the optional sections. **`Commander` and `Companion` are read only when
+they are there**, in that order and before `Deck`, and a header with no cards under it throws,
+because `Render` never writes one. **A text that ends early throws too**: looking ahead for an
+optional section must not read past the end.
+
+**`Parse` does not check that a deck is legal.** A commander in a Timeless deck reads like any
+other section. Arena saves decks it would not let anyone play, half built or holding a card
+banned since, and those versions are as much the deck's history as the legal ones. The way in
+records what Arena saved; legality is checked on the way out, when exporting.
 
 #### The commit message
 
@@ -402,10 +427,11 @@ with raw ids: what never waits on the index is the save, not the clock.
 | Case | Message |
 |---|---|
 | Cards change | `+2 Lightning Bolt, -1 Counterspell` |
-| Order | The main deck, then the sideboard. Within each, cards going up, then cards going down; within those, alphabetical by name, unknown ids last, by id |
+| Order | The commander, the companion, the main deck, then the sideboard. Within each, cards going up, then cards going down; within those, alphabetical by name, unknown ids last, by id |
 | Sideboard | `+1 Duress (SB)`. A card moved to the sideboard shows twice: `-1 Duress, +1 Duress (SB)` |
+| Commander, companion | `+1 Baron Helmut Zemo (commander)`, `+1 Lurrus of the Dream-Den (companion)`. A new companion also shows in the sideboard, where Arena adds it: `+1 Lurrus of the Dream-Den (SB)`, sorted there by name like any other card |
 | Unknown card | `+1 [arena:91482]`, as in the export |
-| New deck | `Created Esper Agent Blink (60 + 15)`, without listing the cards; `(60 + 0)` when it has no sideboard; `Created Esper Agent Blink (empty)` when it has no cards at all |
+| New deck | `Created Esper Agent Blink (60 + 15)`, without listing the cards; `(60 + 0)` when it has no sideboard; a Brawl deck's commander counts in the main deck, as Arena counts it, so 59 cards and a commander are `(60 + 0)`, and a companion counts once, in the sideboard; `Created Esper Agent Blink (empty)` when it has no cards at all |
 | Rename | `Renamed Esper Blink → Esper Agent Blink` |
 | Change of format | `Format Historic → Timeless`; a format that was not known reads `unknown`, as in the snapshot |
 | Several at once | Separated by `; `, in this order: name, format, cards |
@@ -459,6 +485,15 @@ Arena's import accepts the `About` section and keeps the name (see
 
 A list copied by selecting it in a terminal can lose lines, so the export puts the text on the
 clipboard itself.
+
+**Legality is checked here, and only here.** The import records whatever Arena saved; what goes
+back to Arena should be a deck it accepts, and the player should hear about it before pasting.
+The rules depend on the format, by Arena's own name for it: `HistoricBrawl` is a hundred
+cards with one copy of each and a commander, `Brawl` is the sixty-card Standard Brawl, and a
+`Traditional…` format is the best-of-three version of another. Arena publishes every format's
+rules at login (see [player-log.md](player-log.md#getformats--the-rules-of-every-format-at-login)).
+How to model them is open; small rules combined per format, rather than one class per format,
+is the idea to try first.
 
 #### Continuing a deck after a revert
 
@@ -742,7 +777,9 @@ still keeps the exact printing.
 
 **Each section is added up apart.** Moving a card to the sideboard is `-1` in one and `+1` in the
 other: added together they would cancel out, and the change would disappear. A section without
-changes is not shown. A new name or format goes above the cards, as in the commit message.
+changes is not shown. `Commander` and `Companion` come first, as in the snapshot, and a new
+printing of the commander alone is a change of printings like any other. A new name or format
+goes above the cards, as in the commit message.
 
 **A version that does not exist is a failure**, on stderr and with exit code 1, and so is asking for
 the latest change of a deck with one version. Comparing a version with itself is not: it says

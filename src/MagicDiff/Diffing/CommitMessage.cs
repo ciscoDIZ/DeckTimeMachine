@@ -44,8 +44,6 @@ public static class CommitMessage
         
         IEnumerable<string> Section(IReadOnlyList<CardChange> cardChanges, string suffix = "") => cardChanges
             .OrderBy(c => c.Delta < 0)
-            .ThenBy(c => diff.Commander.Contains(c))
-            .ThenBy(c => diff.Companion.Contains(c))
             .ThenBy(c => !cards.ContainsKey(c.CardId))
             .ThenBy(c => cards.GetValueOrDefault(c.CardId)?.Name, StringComparer.Ordinal)
             .ThenBy(c => c.CardId)

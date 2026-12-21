@@ -35,7 +35,9 @@ public static class LogImporter
                 ?
                 [
                     .. diff.MainDeck.Select(c => c.CardId),
-                    .. diff.Sideboard.Select(c => c.CardId)
+                    .. diff.Sideboard.Select(c => c.CardId),
+                    .. diff.Commander.Select(c => c.CardId),
+                    .. diff.Companion.Select(c => c.CardId)
                 ]
                 : [];
             var cards = await lookup.ResolveAsync(

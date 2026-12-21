@@ -335,6 +335,17 @@ public sealed class LogImporterTests : IDisposable
         Assert.Contains("\nCommander\n1 91482\n", CommittedSnapshot(JeskaiId));
     }
 
+    [Fact]
+    public async Task Names_a_commander_that_comes_in()
+    {
+        await Import(WithFormat(SaveLine(at: Saved, withoutFirstCard: true), "Brawl"));
+        var withCommander = WithCommander(WithFormat(SaveLine(at: Saved.AddMinutes(1), withoutFirstCard: true), "Brawl"), First);
+
+        var made = await Import(withCommander);
+
+        Assert.Equal([new ImportedSave(JeskaiId, "Jeskai Stella-Copy", "+1 First Card (commander)")], made);
+    }
+
     /// <summary>
     /// What the first import after this change finds: a deck already in the history, read again
     /// with the same date and, now, its companion. The companion is also among the sideboard's

@@ -222,17 +222,30 @@ async Task<int> Diff(string query, int? from, int? to, string? path, Cancellatio
         Console.WriteLine($"Renamed {deckDiff.OldName} → {deckDiff.NewName}");
     if (deckDiff.OldFormat != deckDiff.NewFormat)
         Console.WriteLine($"Format {deckDiff.OldFormat ?? "unknown"} → {deckDiff.NewFormat ?? "unknown"}");
-    var cardIds = deckDiff.MainDeck.Concat(deckDiff.Sideboard).Select(change => change.CardId);
+    var cardIds = deckDiff.MainDeck
+        .Concat(deckDiff.Sideboard)
+        .Concat(deckDiff.Commander)
+        .Concat(deckDiff.Companion)
+        .Select(change => change.CardId);
     var cards = await lookup.ResolveAsync(cardIds, ct);
+    var commander = NamedChange.From(deckDiff.Commander, cards);
+    var companion = NamedChange.From(deckDiff.Companion, cards);
     var mainDeck = NamedChange.From(deckDiff.MainDeck, cards);
     var sideboard = NamedChange.From(deckDiff.Sideboard, cards);
-    if (mainDeck.Count == 0 && sideboard.Count == 0
-                            && deckDiff.OldName == deckDiff.NewName && deckDiff.OldFormat == deckDiff.NewFormat)
+    var hasNoCardChanges =
+                commander.Count == 0
+                && companion.Count == 0 && mainDeck.Count == 0
+                && sideboard.Count == 0
+                && deckDiff.OldName == deckDiff.NewName
+                && deckDiff.OldFormat == deckDiff.NewFormat;
+    if (hasNoCardChanges)
     {
         Console.WriteLine("Only printings changed.");
         return 0;
     }
 
+    PrintSection("Commander", commander);
+    PrintSection("Companion", companion);
     PrintSection("Deck", mainDeck);
     PrintSection("Sideboard", sideboard);
     return 0;

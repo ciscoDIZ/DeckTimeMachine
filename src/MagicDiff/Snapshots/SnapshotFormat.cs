@@ -13,20 +13,11 @@ public static class SnapshotFormat
     public static string Render(Deck deck)
     {
         IEnumerable<string> lines =
-            new List<string>([$"Name: {deck.Name}", $"Format: {deck.Format ?? "unknown"}"]);
-        if (deck.Commander.Count > 0)
-        {
-            lines = lines.Concat(Section("Commander", deck.Commander));
-        }
-
-        if (deck.Companion.Count > 0)
-        {
-            lines = lines.Concat(Section("Companion", deck.Companion));
-        }
-
-        lines = lines
-            .Concat(Section("Deck", deck.MainDeck))
-            .Concat(Section("Sideboard", deck.Sideboard));
+            new List<string>([$"Name: {deck.Name}", $"Format: {deck.Format ?? "unknown"}"])
+                .Concat(Optional("Commander", deck.Commander))
+                .Concat(Optional("Companion", deck.Companion))
+                .Concat(Section("Deck", deck.MainDeck))
+                .Concat(Section("Sideboard", deck.Sideboard));
 
         return string.Join("\n", lines) + "\n";
 
@@ -37,6 +28,9 @@ public static class SnapshotFormat
 
         static IEnumerable<string> Section(string header, IEnumerable<DeckCard> cards) =>
             new[] { "", header }.Concat(Normalize(cards).Select(card => $"{card.Quantity} {card.CardId}"));
+
+        static IEnumerable<string> Optional(string header, IReadOnlyList<DeckCard> cards) =>
+            cards.Count > 0 ? Section(header, cards) : [];
     }
 
     public static Deck Parse(Guid deckId, string text)
@@ -60,8 +54,8 @@ public static class SnapshotFormat
             Sideboard: sideboard
         )
         {
-            Companion = companion,
-            Commander = commander
+            Commander = commander,
+            Companion = companion
         };
         string Line() => next < lines.Length ? lines[next++] : throw Broken();
 
@@ -82,7 +76,7 @@ public static class SnapshotFormat
 
         static int Number(string s) => int.Parse(s, NumberStyles.None, CultureInfo.InvariantCulture);
         FormatException Broken() => new($"The snapshot of deck {deckId} is not one Render wrote, near line {next}.");
-        
+
         List<DeckCard> Optional(string header)
         {
             if (lines.AsSpan(next) is not ["", var found, ..] || found != header) return [];

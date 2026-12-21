@@ -1,4 +1,3 @@
-using System.Globalization;
 using LibGit2Sharp;
 using MagicDiff.Model;
 using static LibGit2Sharp.FileStatus;
@@ -62,19 +61,19 @@ public class SnapshotWriter(string repositoryPath)
     /// </summary>
     public bool HasVersion(Deck deck, DateTimeOffset savedAt)
     {
-        using var repository = new Repository(repositoryPath);
+        using var repository = OpenRepository(repositoryPath);
         var entries = repository.Commits.QueryBy($"{deck.DeckId}.txt",
-            new CommitFilter { SortBy = CommitSortStrategies.Topological }).ToList();
-        var parsed = SnapshotFormat.Render(deck);
+            new CommitFilter { SortBy = CommitSortStrategies.Topological });
+        var content = SnapshotFormat.Render(deck);
         foreach (var logEntry in entries)
         {
-            if (logEntry.Commit.Author.When.ToUnixTimeSeconds() == savedAt.ToUnixTimeSeconds())
+            var commit = logEntry.Commit;
+            if (commit.Author.When.ToUnixTimeSeconds() == savedAt.ToUnixTimeSeconds())
             {
-                var commit = logEntry.Commit;
                 var entry = commit[$"{deck.DeckId}.txt"];
                 if (entry.Target is Blob blob)
                 {
-                    if (parsed == blob.GetContentText()) return true;
+                    if (content == blob.GetContentText()) return true;
                 }
             }
         }

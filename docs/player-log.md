@@ -190,6 +190,11 @@ sending them as `null`**, so entries in the same array have different key sets. 
 | 13 | the base six + `Description` |
 | 8 | the base six + `IsCompanionValid` |
 
+**`IsCompanionValid` is Arena's verdict on the companion**, and it is `false` both when the
+condition is broken and when no companion is chosen. *Observed on 2026-12-21*, over three saves of
+one Brawl deck: `false` while Lurrus sat in the main deck, `true` once it was the companion, with a
+commander of mana value 2. It is the oracle to test a companion check against.
+
 Reading the first element and treating its shape as the schema produces a parser that works
 until it meets a deck of another shape — an intermittent failure that depends on which decks the
 user happens to own. Treat every field as optional.
@@ -295,11 +300,15 @@ sixty-card Standard format had used before it; the client follows the rename, th
 | --- | --- | --- |
 | `Brawl` | Standard Brawl | 59 cards and a commander |
 | `HistoricBrawl` | Brawl | 99 cards and a commander |
+| `DirectGameBrawl` | not checked: a direct challenge, by its name | 99 cards and a commander |
 
 *Observed on 2026-12-21*: the player's one `Brawl` deck holds 60 cards with its commander, a
 deck imported as Brawl of a hundred was saved as `HistoricBrawl`, and the log of the day says
-`HistoricBrawl` 143 times, in queue and starter deck names among others. Anything that shows a
-format to a person needs this table; anything that stores one keeps Arena's name.
+`HistoricBrawl` 143 times, in queue and starter deck names among others. A deck built the same
+evening came out `DirectGameBrawl`, and the log also names a `DirectGameBrawlRebalanced`: there
+are more Brawls than two, so no rule may be keyed on a name typed by hand. What each format
+allows comes from `GetFormats`. Anything that shows a format to a person needs this table;
+anything that stores one keeps Arena's name.
 
 ### The ids are not card ids
 
@@ -396,6 +405,10 @@ response. Editing the cards does move it. Whether changing only the format does 
 - **The printing is not always kept.** Of 21 lines, 20 came back with the id asked for.
   `4 Reanimate (MAR) 20` came back as three printings: 2 of `90716` (OTP), 1 of `104871` (MAR)
   and 1 of `98032` (OMB). It may follow the copies owned, which the log does not show.
+- **A companion Arena does not read as one becomes a card of the deck.** On 2026-12-21 a list
+  whose Lurrus line was not written as Arena expects came in with Lurrus in the main deck, 100
+  cards and a commander, `IsCompanionValid` false; the player made it the companion by hand. An
+  export has to write it under `Companion`, as Arena's own export does.
 - In one library, imported or cloned decks with a repeated name carry the suffixes `(2)`, `(3)`
   and `(4)`; no `(1)` exists.
 

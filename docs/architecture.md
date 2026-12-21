@@ -486,14 +486,46 @@ Arena's import accepts the `About` section and keeps the name (see
 A list copied by selecting it in a terminal can lose lines, so the export puts the text on the
 clipboard itself.
 
+The export writes `Commander` and `Companion` sections before `Deck`, as Arena's own export does:
+a companion Arena does not read as one comes back as one more card of the deck (see
+[player-log.md](player-log.md#importing-a-deck)).
+
+#### Checking a deck before exporting it
+
+Not built yet; these are the decisions taken so far, on 2026-12-21.
+
 **Legality is checked here, and only here.** The import records whatever Arena saved; what goes
 back to Arena should be a deck it accepts, and the player should hear about it before pasting.
-The rules depend on the format, by Arena's own name for it: `HistoricBrawl` is a hundred
-cards with one copy of each and a commander, `Brawl` is the sixty-card Standard Brawl, and a
-`Traditional…` format is the best-of-three version of another. Arena publishes every format's
-rules at login (see [player-log.md](player-log.md#getformats--the-rules-of-every-format-at-login)).
-How to model them is open; small rules combined per format, rather than one class per format,
-is the idea to try first.
+Whether a broken rule stops the export or only warns is open; either way old versions are judged
+by today's rules.
+
+**Two kinds of rules, and every rule sees the whole deck.** The rules of a deck's format, and the
+condition of its companion if it has one. Neither can look at one section alone: a commander's
+colour identity limits the companions that fit, and a companion's condition is checked against
+the starting deck, which by rule 702.139 is the deck without its sideboard but with its commander
+still in it. Lurrus rules out any commander of mana value 3 or more.
+
+- **The format's rules are data, not code.** Arena publishes every format's at login, with the
+  sizes, the banned cards and the copies allowed (see
+  [player-log.md](player-log.md#getformats--the-rules-of-every-format-at-login)), keyed by its own
+  name for the format. There are more Brawls than `Brawl` and `HistoricBrawl`, and names typed
+  by hand would miss them.
+- **A companion is a strategy of its own**, ten of them, fixed. Each checks its condition and
+  nothing else: Lurrus the mana values of permanents, Jegantha the symbols of each cost, Yorion
+  the deck's size against the format's minimum plus twenty. A banned companion, or one that
+  cannot fit a format, is the format's rules' business: Yorion needs no case for Brawl, whose
+  hundred cards are its minimum and its maximum.
+- **The companion is in the sideboard**, Brawl included, and outside a Brawl deck's hundred
+  cards.
+
+**It needs card data the index does not keep:** mana value, the symbols of a cost, types,
+colour identity. Scryfall has them all. Zirda, whose condition is an activated ability on every
+permanent, has no field for it: only the rules text says, and reading it is fragile. Open.
+
+**Arena's own verdict is the test oracle.** `IsCompanionValid` comes with each save; fixtures
+taken from decks built in the client for each companion, saved once keeping the condition and
+once breaking it, show what the checker must answer. Still to confirm there: that a companion
+must fit the commander's colour identity, and that a best-of-one sideboard holds seven cards.
 
 #### Continuing a deck after a revert
 

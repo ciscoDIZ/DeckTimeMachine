@@ -65,6 +65,15 @@ public class NamedChangeTests
             changes);
     }
 
+    /// <summary>As numbers, the way the commit message has always sorted them: as text, 100001 would come first.</summary>
+    [Fact]
+    public void Sorts_unknown_cards_by_their_id_as_a_number()
+    {
+        var changes = NamedChange.From([Change(100001, +1), Change(70000, +1)], Known);
+
+        Assert.Equal([new NamedChange("[arena:70000]", +1), new NamedChange("[arena:100001]", +1)], changes);
+    }
+
     // --- Printings ------------------------------------------------------------------------------
 
     [Fact]

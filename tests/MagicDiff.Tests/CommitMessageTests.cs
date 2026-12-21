@@ -375,4 +375,74 @@ public class CommitMessageTests
             ],
             message.Split('\n')[2..]);
     }
+
+    // --- Printings ------------------------------------------------------------------------------
+
+    private static readonly CardPrinting DaxosThb = new(70520, "Daxos, Blessed by the Sun", "thb", "9");
+    private static readonly CardPrinting DaxosMul = new(85520, "Daxos, Blessed by the Sun", "mul", "67");
+    private static readonly CardPrinting DuressXln = new(66175, "Duress", "xln", "105");
+    private static readonly CardPrinting DuressM21 = new(71878, "Duress", "m21", "96");
+
+    private static readonly IReadOnlyDictionary<int, CardPrinting> KnownPrintings =
+        new[] { Thoughtseize, Reanimate, DaxosThb, DaxosMul, DuressXln, DuressM21 }.ToDictionary(card => card.ArenaId);
+
+    [Fact]
+    public void Names_a_change_of_printing_alone()
+    {
+        var diff = Diff(mainDeck: [Change(DaxosThb, -1), Change(DaxosMul, +1)]);
+
+        var message = CommitMessage.For(diff, KnownPrintings);
+
+        Assert.Equal("Changed printings: Daxos, Blessed by the Sun (THB 9 → MUL 67)", message);
+    }
+
+    /// <summary>The player's own change: the art of two cards of a Brawl deck, in one save.</summary>
+    [Fact]
+    public void Lists_every_change_of_printing_in_the_body()
+    {
+        var diff = Diff(mainDeck: [Change(DaxosMul, +1), Change(DuressM21, +1), Change(DaxosThb, -1), Change(DuressXln, -1)]);
+
+        var message = CommitMessage.For(diff, KnownPrintings);
+
+        Assert.Equal(
+            """
+            2 changes: Daxos, Blessed by the Sun (THB 9 → MUL 67), …
+
+            Daxos, Blessed by the Sun (THB 9 → MUL 67)
+            Duress (XLN 105 → M21 96)
+            """.ReplaceLineEndings("\n"),
+            message);
+    }
+
+    [Fact]
+    public void Mixes_a_change_of_printing_with_other_changes()
+    {
+        var diff = Diff(mainDeck: [Change(Reanimate, +1), Change(DaxosThb, -1), Change(DaxosMul, +1)]);
+
+        var message = CommitMessage.For(diff, KnownPrintings);
+
+        Assert.Equal("+1 Reanimate, Daxos, Blessed by the Sun (THB 9 → MUL 67)", message);
+    }
+
+    [Fact]
+    public void Puts_a_change_of_printing_after_the_cards_of_its_section()
+    {
+        var diff = Diff(
+            mainDeck: [Change(Reanimate, +1)],
+            sideboard: [Change(DuressXln, -1), Change(Reanimate, -1), Change(DuressM21, +1)]);
+
+        var message = CommitMessage.For(diff, KnownPrintings);
+
+        Assert.Equal("+1 Reanimate, -1 Reanimate (SB), Duress (XLN 105 → M21 96) (SB)", message);
+    }
+
+    [Fact]
+    public void Adds_up_the_printings_of_a_card_that_changes_copies()
+    {
+        var diff = Diff(mainDeck: [Change(DaxosThb, -1), Change(DaxosMul, +2)]);
+
+        var message = CommitMessage.For(diff, KnownPrintings);
+
+        Assert.Equal("+1 Daxos, Blessed by the Sun", message);
+    }
 }

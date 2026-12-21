@@ -142,7 +142,9 @@ them all, empty ones as `[]`.
 **`CommandZone` holds a Brawl deck's commander**, outside `MainDeck`: 59 cards and a commander in
 `Brawl`, 99 and a commander in `HistoricBrawl`, both seen in the player's decks. **`Companions`
 holds the companion, which is also in `Sideboard`**: seen in Timeless decks, where the sideboard
-lists it among its fifteen. Whether a Brawl deck with a companion does the same is not checked.
+lists it among its fifteen. A Brawl deck's companion goes there too, by the player's account; no
+log has shown one yet. By the rules, a companion is outside the hundred cards of a Brawl deck, and
+its condition is checked against the deck with the commander still in it (rule 702.139).
 Arena's export puts both sections before `Deck`, under the headers `Commander` and `Companion`.
 
 `CardSkins` records

@@ -65,7 +65,6 @@ public class SnapshotWriter(string repositoryPath)
         using var repository = new Repository(repositoryPath);
         var entries = repository.Commits.QueryBy($"{deck.DeckId}.txt",
             new CommitFilter { SortBy = CommitSortStrategies.Topological }).ToList();
-        var format = "yyyy-MM-dd hh:mm:ss";
         var parsed = SnapshotFormat.Render(deck);
         foreach (var logEntry in entries)
         {

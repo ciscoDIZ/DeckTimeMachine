@@ -338,6 +338,40 @@ public class DeckUpsertParserTests
         Assert.Empty(deck.Companion);
     }
 
+    /// <summary>
+    /// A Brawl deck of 100 cards imported from the clipboard, then renamed. Its save:
+    /// <code>
+    /// \"Format\",\"value\":\"HistoricBrawl\" … \"MainDeck\":[ … 99 cards … ],\"Sideboard\":[],
+    /// \"CommandZone\":[{\"cardId\":104990,\"quantity\":1}],\"Companions\":[] … \"ActionType\":\"Imported\"
+    /// </code>
+    /// </summary>
+    [Fact]
+    public void Reads_the_commander_of_a_Brawl_deck_of_a_hundred_cards()
+    {
+        var importThenRename = Fixture("deck-upsert-brawl-v3.log");
+
+        var imported = DeckUpsertParser.Parse(importThenRename).First();
+
+        Assert.Equal("Imported", imported.ActionType);
+        Assert.Equal("HistoricBrawl", imported.Deck.Format);
+        Assert.Equal([new DeckCard(104990, 1)], imported.Deck.Commander);
+        Assert.Equal(99, imported.Deck.MainDeck.Sum(card => card.Quantity));
+        Assert.Empty(imported.Deck.Sideboard);
+    }
+
+    /// <summary>See "Not every edit moves the date" in docs/player-log.md.</summary>
+    [Fact]
+    public void A_rename_keeps_the_commander_and_the_date()
+    {
+        var importThenRename = Fixture("deck-upsert-brawl-v3.log");
+
+        var saves = DeckUpsertParser.Parse(importThenRename).ToList();
+
+        Assert.Equal(["Imported Deck (2)", "Dr Doom Historic Brawl"], saves.Select(save => save.Deck.Name));
+        Assert.Equal(saves[0].Deck.Commander, saves[1].Deck.Commander);
+        Assert.Equal(saves[0].LastUpdated, saves[1].LastUpdated);
+    }
+
     [Fact]
     public void A_save_without_commander_or_companion_keys_reads_them_as_empty()
     {

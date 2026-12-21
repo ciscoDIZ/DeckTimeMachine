@@ -6,7 +6,8 @@ actually produced.
 
 **Provenance.** MTG Arena on Linux (Steam/Proton, app id 2141910), Unity build `6000.3.14f1`,
 captured with **Detailed Logs (Plugin Support)** enabled: `deck-upsert-v3.log` on 2026-09-07,
-`deck-import-v3.log` on 2026-12-03 and `start-hook-v3.log` on 2026-12-17. No file contains
+`deck-import-v3.log` on 2026-12-03, `start-hook-v3.log` on 2026-12-17 and
+`deck-upsert-brawl-v3.log` on 2026-12-21. No file contains
 account identifiers — the payloads were checked for e-mail addresses and for `playerId`,
 `accountId`, `userId`, `personaId`, `screenName` and `displayName` fields, and have none.
 
@@ -14,6 +15,7 @@ account identifiers — the payloads were checked for e-mail addresses and for `
 | --- | --- |
 | `deck-upsert-v3.log` | **Verbatim, unmodified.** Lines 160-168 of a session in which one deck was edited and saved. |
 | `deck-import-v3.log` | **Verbatim, unmodified.** Lines 267-271 of a session in which one deck was imported from the clipboard. |
+| `deck-upsert-brawl-v3.log` | **Verbatim, unmodified.** Lines 724-731 of a session in which a Brawl deck was imported, then renamed. |
 | `start-hook-v3.log` | A real `StartHook` response and the save after it, **reduced by deletion only**. |
 | `scryfall-default-cards-sample.jsonl` | 12 whole lines of Scryfall's `default_cards` bulk file, **verbatim, in their original order**. |
 | `scryfall-bulk-data-default-cards.json` | The `default_cards` entry of Scryfall's bulk listing, **verbatim, unmodified**. |
@@ -43,6 +45,18 @@ Two things set it apart from an edit: `ActionType` is `"Imported"`, and `LastUpd
 instead of a numeric offset.
 
 The imported list asked for `4 Reanimate (MAR) 20`; the save holds three printings of the card.
+
+## `deck-upsert-brawl-v3.log`
+
+Two `DeckUpsertDeckV3` round trips for one deck: a Brawl deck of 100 cards imported from the
+clipboard, and the rename that followed, 41 seconds later.
+
+- **`Format` is `HistoricBrawl`**, the name Arena keeps for what its client shows as "Brawl".
+- **The commander is in `CommandZone`**, `104990`, and the main deck holds the other 99 cards.
+- **Empty sections are sent as `[]`**: `Sideboard` and `Companions` are there, unlike in
+  `StartHook`, which leaves them out.
+- **The rename keeps `LastUpdated`** to the tick: both saves say `2026-12-21T06:30:39.4784506Z`.
+  The first save's `ActionType` is `"Imported"`, the second's `"Updated"`.
 
 ## `start-hook-v3.log`
 

@@ -320,4 +320,32 @@ public class DeckUpsertParserTests
         Assert.Empty(save.Deck.MainDeck);
         Assert.Equal(7, save.Deck.Sideboard.Count);
     }
+
+    // --- Commander and companion ----------------------------------------------------------------
+
+    /// <summary>
+    /// The fixture's save has both, empty: <c>\"CommandZone\":[],\"Companions\":[]</c>. A save with
+    /// cards in them is read in LogImporterTests, which may vary the line.
+    /// </summary>
+    [Fact]
+    public void Reads_empty_commander_and_companion_as_empty()
+    {
+        var save = SaveLine();
+
+        var deck = Assert.Single(DeckUpsertParser.Parse([save])).Deck;
+
+        Assert.Empty(deck.Commander);
+        Assert.Empty(deck.Companion);
+    }
+
+    [Fact]
+    public void A_save_without_commander_or_companion_keys_reads_them_as_empty()
+    {
+        var withoutBoth = Without(SaveLine(), """\"CommandZone\":[],\"Companions\":[],""");
+
+        var deck = Assert.Single(DeckUpsertParser.Parse([withoutBoth])).Deck;
+
+        Assert.Empty(deck.Commander);
+        Assert.Empty(deck.Companion);
+    }
 }

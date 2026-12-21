@@ -15,6 +15,10 @@ public sealed record DeckDiff(
     IReadOnlyList<CardChange> MainDeck,
     IReadOnlyList<CardChange> Sideboard)
 {
+    public IReadOnlyList<CardChange> Commander { get; init; } = [];
+
+    public IReadOnlyList<CardChange> Companion { get; init; } = [];
+
     public static DeckDiff Between(Deck? before, Deck after)
     {
         var mainDeckChanges = Changes(before?.MainDeck, after.MainDeck);

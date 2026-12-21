@@ -23,8 +23,14 @@ public class CommitMessageTests
         string? oldName = "Esper Agent Blink",
         string newName = "Esper Agent Blink",
         string? oldFormat = "Timeless",
-        string? newFormat = "Timeless") =>
-        new(oldName, newName, oldFormat, newFormat, mainDeck ?? [], sideboard ?? []);
+        string? newFormat = "Timeless",
+        IReadOnlyList<CardChange>? commander = null,
+        IReadOnlyList<CardChange>? companion = null) =>
+        new(oldName, newName, oldFormat, newFormat, mainDeck ?? [], sideboard ?? [])
+        {
+            Commander = commander ?? [],
+            Companion = companion ?? [],
+        };
 
     private static CardChange Change(CardPrinting card, int delta) => new(card.ArenaId, delta);
 
@@ -276,5 +282,62 @@ public class CommitMessageTests
         Assert.Equal(
             new[] { "+1 Andúril, Narsil Reforged", "+2 Thoughtseize", "-1 Reanimate", "-4 Siege Rhino" },
             body);
+    }
+
+    // --- Commander and companion ----------------------------------------------------------------
+
+    private static readonly CardPrinting BaronHelmutZemo = new(104982, "Baron Helmut Zemo", "msh", "87");
+    private static readonly CardPrinting Lurrus = new(71293, "Lurrus of the Dream-Den", "iko", "226");
+
+    private static readonly IReadOnlyDictionary<int, CardPrinting> KnownWithLeaders =
+        new[] { SiegeRhino, Thoughtseize, Reanimate, BaronHelmutZemo, Lurrus }.ToDictionary(card => card.ArenaId);
+
+    /// <summary>A Brawl deck is 59 cards and its commander: Arena counts it as 60.</summary>
+    [Fact]
+    public void Counts_the_commander_of_a_new_deck_in_its_main_deck()
+    {
+        var diff = Diff(
+            oldName: null,
+            mainDeck: [Change(SiegeRhino, +59)],
+            commander: [Change(BaronHelmutZemo, +1)]);
+
+        var message = CommitMessage.For(diff, KnownWithLeaders);
+
+        Assert.Equal("Created Esper Agent Blink (60 + 0)", message);
+    }
+
+    /// <summary>The companion is one of the fifteen in the sideboard already.</summary>
+    [Fact]
+    public void Does_not_count_the_companion_of_a_new_deck_twice()
+    {
+        var diff = Diff(
+            oldName: null,
+            mainDeck: [Change(SiegeRhino, +60)],
+            sideboard: [Change(Thoughtseize, +14), Change(Lurrus, +1)],
+            companion: [Change(Lurrus, +1)]);
+
+        var message = CommitMessage.For(diff, KnownWithLeaders);
+
+        Assert.Equal("Created Esper Agent Blink (60 + 15)", message);
+    }
+
+    [Fact]
+    public void Names_the_commander_and_the_companion_that_change_before_the_other_cards()
+    {
+        var diff = Diff(
+            mainDeck: [Change(Reanimate, +1)],
+            commander: [Change(SiegeRhino, -1), Change(BaronHelmutZemo, +1)],
+            companion: [Change(Lurrus, -1)]);
+
+        var message = CommitMessage.For(diff, KnownWithLeaders);
+
+        Assert.Equal(
+            [
+                "+1 Baron Helmut Zemo (commander)",
+                "-1 Siege Rhino (commander)",
+                "-1 Lurrus of the Dream-Den (companion)",
+                "+1 Reanimate",
+            ],
+            message.Split('\n')[2..]);
     }
 }

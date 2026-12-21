@@ -222,8 +222,98 @@ public class SnapshotFormatTests
     [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n4 72308\n\nDeck\n\nSideboard\n")]
     [InlineData("Name: Sideboard Tricks\nFormat: Timeless\n\nDeck\n4 72308\n")]
     [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nDeck\n4 72308 1\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nCommander\n\nDeck\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nCompanion\n1 71293\n\nCommander\n1 104982\n\nDeck\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nDeck\n\nCommander\n1 104982\n\nSideboard\n")]
     public void Rejects_text_it_did_not_render(string text)
     {
         Assert.Throws<FormatException>(() => SnapshotFormat.Parse(AnyId, text));
+    }
+
+    // --- Commander and companion ----------------------------------------------------------------
+
+    /// <summary>
+    /// Where Arena's export puts them. A deck without them gives the text it always gave: see
+    /// <see cref="Writes_the_name_the_format_and_both_sections"/>.
+    /// </summary>
+    [Fact]
+    public void Writes_the_commander_and_the_companion_before_the_deck()
+    {
+        var deck = DeckWith(mainDeck: [Card(72308, 4)], sideboard: [Card(71293, 1)]) with
+        {
+            Commander = [Card(104982, 1)],
+            Companion = [Card(71293, 1)],
+        };
+
+        var text = SnapshotFormat.Render(deck);
+
+        Assert.Equal(
+            Lines(
+                "Name: Jeskai Stella-Copy",
+                "Format: Timeless",
+                "",
+                "Commander",
+                "1 104982",
+                "",
+                "Companion",
+                "1 71293",
+                "",
+                "Deck",
+                "4 72308",
+                "",
+                "Sideboard",
+                "1 71293"),
+            text);
+    }
+
+    [Fact]
+    public void Writes_only_the_sections_that_have_cards()
+    {
+        var brawl = DeckWith(mainDeck: [Card(72308, 59)]) with { Commander = [Card(104982, 1)] };
+
+        var text = SnapshotFormat.Render(brawl);
+
+        Assert.StartsWith(Lines("Name: Jeskai Stella-Copy", "Format: Timeless", "", "Commander", "1 104982", "", "Deck"), text);
+        Assert.DoesNotContain("Companion", text);
+    }
+
+    [Fact]
+    public void Parses_back_the_commander_and_the_companion()
+    {
+        var deck = DeckWith(mainDeck: [Card(72308, 4)], sideboard: [Card(71293, 1)]) with
+        {
+            Commander = [Card(104982, 1)],
+            Companion = [Card(71293, 1)],
+        };
+
+        var parsed = SnapshotFormat.Parse(AnyId, SnapshotFormat.Render(deck));
+
+        Assert.Equal(deck.Commander, parsed.Commander);
+        Assert.Equal(deck.Companion, parsed.Companion);
+        Assert.Equal(deck.MainDeck, parsed.MainDeck);
+        Assert.Equal(deck.Sideboard, parsed.Sideboard);
+    }
+
+    [Fact]
+    public void Parses_a_companion_without_a_commander()
+    {
+        var text = Lines("Name: Lurrus Tempo", "Format: Timeless", "", "Companion", "1 71293", "", "Deck", "", "Sideboard", "1 71293");
+
+        var parsed = SnapshotFormat.Parse(AnyId, text);
+
+        Assert.Empty(parsed.Commander);
+        Assert.Equal([Card(71293, 1)], parsed.Companion);
+    }
+
+    /// <summary>Every snapshot written before these sections existed looks like this.</summary>
+    [Fact]
+    public void Parses_a_snapshot_without_them_as_having_none()
+    {
+        var text = Lines("Name: Jeskai Stella-Copy", "Format: Timeless", "", "Deck", "4 72308", "", "Sideboard");
+
+        var parsed = SnapshotFormat.Parse(AnyId, text);
+
+        Assert.Empty(parsed.Commander);
+        Assert.Empty(parsed.Companion);
     }
 }

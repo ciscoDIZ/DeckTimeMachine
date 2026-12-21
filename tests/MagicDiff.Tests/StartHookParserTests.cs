@@ -215,4 +215,54 @@ public class StartHookParserTests
 
         Assert.Equal(DecksThePlayerBuilt, saves.Select(save => save.Deck.DeckId));
     }
+
+    // --- Commander and companion ----------------------------------------------------------------
+
+    /// <summary>
+    /// <code>
+    /// "d7890ee5-…": { "MainDeck": [ … 59 cards … ], "CommandZone": [ { "cardId": 104982, "quantity": 1 } ], … }
+    /// </code>
+    /// </summary>
+    [Fact]
+    public void Reads_the_commander_of_a_Brawl_deck()
+    {
+        var login = Fixture();
+
+        var saves = StartHookParser.Parse(login);
+
+        var deck = DeckOf(saves, BaronHelmutZemo);
+        Assert.Equal([new DeckCard(104982, 1)], deck.Commander);
+        Assert.Equal(59, deck.MainDeck.Sum(card => card.Quantity));
+    }
+
+    /// <summary>
+    /// <code>
+    /// "94413676-…": { "MainDeck": [ … ], "Sideboard": [ …, { "cardId": 71293, "quantity": 1 } ],
+    ///                 "Companions": [ { "cardId": 71293, "quantity": 1 } ], … }
+    /// </code>
+    /// </summary>
+    [Fact]
+    public void Reads_the_companion_and_keeps_it_in_the_sideboard()
+    {
+        var login = Fixture();
+
+        var saves = StartHookParser.Parse(login);
+
+        var deck = DeckOf(saves, LurrusTempo);
+        Assert.Equal([new DeckCard(71293, 1)], deck.Companion);
+        Assert.Contains(new DeckCard(71293, 1), deck.Sideboard);
+    }
+
+    /// <summary>Arena leaves out the keys of the sections it has nothing for.</summary>
+    [Fact]
+    public void Reads_a_deck_without_a_commander_or_a_companion_as_empty()
+    {
+        var login = Fixture();
+
+        var saves = StartHookParser.Parse(login);
+
+        var deck = DeckOf(saves, RaphAndMike);
+        Assert.Empty(deck.Commander);
+        Assert.Empty(deck.Companion);
+    }
 }

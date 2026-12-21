@@ -94,6 +94,12 @@ public sealed class LogImporterTests : IDisposable
             """{\"name\":\"Format\",\"value\":\"Timeless\"}""",
             $$"""{\"name\":\"Format\",\"value\":\"{{format}}\"}""");
 
+    private static string WithCommander(string line, CardPrinting card) =>
+        ReplaceOrFail(line, """\"CommandZone\":[]""", $$"""\"CommandZone\":[{{Entry(card, 1)}}]""");
+
+    private static string WithCompanion(string line, CardPrinting card) =>
+        ReplaceOrFail(line, """\"Companions\":[]""", $$"""\"Companions\":[{{Entry(card, 1)}}]""");
+
     private static string Entry(CardPrinting card, int copies) =>
         $$"""{\"cardId\":{{card.ArenaId}},\"quantity\":{{copies}}}""";
 
@@ -315,6 +321,36 @@ public sealed class LogImporterTests : IDisposable
         var made = await Import(olderWithOtherName);
 
         Assert.Empty(made);
+    }
+
+    // --- Commander and companion ----------------------------------------------------------------
+
+    [Fact]
+    public async Task Keeps_the_commander_of_a_save()
+    {
+        var withCommander = WithCommander(SaveLine(), First);
+
+        await Import(withCommander);
+
+        Assert.Contains("\nCommander\n1 91482\n", CommittedSnapshot(JeskaiId));
+    }
+
+    /// <summary>
+    /// What the first import after this change finds: a deck already in the history, read again
+    /// with the same date and, now, its companion. The companion is also among the sideboard's
+    /// cards, so only its role is new.
+    /// </summary>
+    [Fact]
+    public async Task Adds_the_companion_to_a_deck_already_in_the_history()
+    {
+        await Import(SaveLine(at: Saved));
+        var withCompanion = WithCompanion(SaveLine(at: Saved), Third);
+
+        var made = await Import(withCompanion);
+        var again = await Import(SaveLine(at: Saved), withCompanion);
+
+        Assert.Equal([new ImportedSave(JeskaiId, "Jeskai Stella-Copy", "+1 Third Card (companion)")], made);
+        Assert.Empty(again);
     }
 
     // --- One history per deck -------------------------------------------------------------------

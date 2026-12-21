@@ -12,7 +12,7 @@ public static class CommitMessage
     {
         if (diff.OldName == null)
         {
-            var mainDeckCount = diff.MainDeck.Sum(card => card.Delta);
+            var mainDeckCount = diff.MainDeck.Sum(card => card.Delta) + diff.Commander.Sum(card => card.Delta);
             var sideboardCount = diff.Sideboard.Sum(card => card.Delta);
             var size = mainDeckCount + sideboardCount != 0 ? $"{mainDeckCount} + {sideboardCount}" : "empty";
             return $"Created {diff.NewName} ({size})";
@@ -31,13 +31,21 @@ public static class CommitMessage
         {
             parts.Add($"Format {oldFormat} → {newFormat}");
         }
-        List<string> changes = [.. Section(cardChanges: diff.MainDeck), ..  Section(cardChanges: diff.Sideboard, suffix: " (SB)")];
+        List<string> changes = 
+        [
+            .. Section(cardChanges: diff.Commander, suffix: " (commander)"), 
+            .. Section(cardChanges: diff.Companion, suffix: " (companion)"),
+            .. Section(cardChanges: diff.MainDeck), 
+            .. Section(cardChanges: diff.Sideboard, suffix: " (SB)"), 
+        ];
         List<string> blocks = changes.Count > 0 ? [..parts, string.Join(", ", changes)] : parts;
         var line = string.Join("; ", blocks);
         return line.Length <= 72 ? line : Overflowed([..parts, ..changes]);
         
         IEnumerable<string> Section(IReadOnlyList<CardChange> cardChanges, string suffix = "") => cardChanges
             .OrderBy(c => c.Delta < 0)
+            .ThenBy(c => diff.Commander.Contains(c))
+            .ThenBy(c => diff.Companion.Contains(c))
             .ThenBy(c => !cards.ContainsKey(c.CardId))
             .ThenBy(c => cards.GetValueOrDefault(c.CardId)?.Name, StringComparer.Ordinal)
             .ThenBy(c => c.CardId)

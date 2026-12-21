@@ -86,18 +86,7 @@ internal record ParseDeckResult(
     Deck? Deck
 );
 
-internal record Deck(
-    IReadOnlyList<DeckCard> MainDeck, 
-    IReadOnlyList<DeckCard> Sideboard, 
-    IReadOnlyList<DeckCard> CommandZone, 
-    IReadOnlyList<DeckCard> Companions)
-{
-  
-    public IReadOnlyList<DeckCard>? MainDeck { get; } = MainDeck;
-    public IReadOnlyList<DeckCard>? Sideboard { get; } = Sideboard;
-    public IReadOnlyList<DeckCard>? CommandZone { get; } = CommandZone;
-    public IReadOnlyList<DeckCard>? Companions { get; } = Companions;
-}
+internal record Deck(IReadOnlyList<DeckCard>? MainDeck, IReadOnlyList<DeckCard>? Sideboard, IReadOnlyList<DeckCard>? CommandZone, IReadOnlyList<DeckCard>? Companions);
 
 internal record Attribute(string Name, string Value);
 internal record DeckUpsertSummary(

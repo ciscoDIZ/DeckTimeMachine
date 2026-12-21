@@ -29,6 +29,7 @@ public class StartHookParser
                                 var inputDate = s.Attributes?
                                     .FirstOrDefault(f => f.Name == "LastUpdated")?
                                     .Value;
+                                var deckInternal = result.DecksInternal[s.DeckIdInternal];
                                 return new DeckSave(
                                     ActionType: "",
                                     LastUpdated: ArenaDate.Parse(inputDate),
@@ -36,13 +37,13 @@ public class StartHookParser
                                         DeckId: s.DeckIdInternal,
                                         Name: s.Name,
                                         Format: s.Attributes?.FirstOrDefault(f => f.Name == "Format")?.Value,
-                                        MainDeck: [.. result.DecksInternal[s.DeckIdInternal].MainDeck ?? []],
-                                        Sideboard: [.. result.DecksInternal[s.DeckIdInternal].Sideboard ?? []]
+                                        MainDeck: [.. deckInternal.MainDeck ?? []],
+                                        Sideboard: [.. deckInternal.Sideboard ?? []]
                                     )
-                                    {  
-                                        Commander = [.. result.DecksInternal[s.DeckIdInternal].CommandZone ?? []], 
-                                        Companion = [.. result.DecksInternal[s.DeckIdInternal].Companions ?? []]
-                                        
+                                    {
+                                        Commander = [.. deckInternal.CommandZone ?? []],
+                                        Companion = [.. deckInternal.Companions ?? []]
+
                                     });
                             }).ToList();
                         return deckSaves;

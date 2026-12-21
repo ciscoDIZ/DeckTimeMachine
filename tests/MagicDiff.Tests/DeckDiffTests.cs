@@ -166,17 +166,19 @@ public class DeckDiffTests
     // --- Commander and companion ----------------------------------------------------------------
 
     private const int BaronHelmutZemo = 104982;
+    private const int ValgavothTerrorEater = 92200;
     private const int Lurrus = 71293;
+    private const int Swamp = 70763;
 
     [Fact]
     public void Counts_a_change_of_commander()
     {
-        var before = DeckWith(mainDeck: [Card(SiegeRhino, 59)]) with { Commander = [Card(BaronHelmutZemo, 1)] };
-        var after = DeckWith(mainDeck: [Card(SiegeRhino, 59)]) with { Commander = [Card(Reanimate, 1)] };
+        var before = DeckWith(mainDeck: [Card(Swamp, 59)], format: "Brawl") with { Commander = [Card(BaronHelmutZemo, 1)] };
+        var after = before with { Commander = [Card(ValgavothTerrorEater, 1)] };
 
         var diff = DeckDiff.Between(before, after);
 
-        Assert.Equal(new[] { Change(Reanimate, +1), Change(BaronHelmutZemo, -1) }, diff.Commander);
+        Assert.Equal(new[] { Change(ValgavothTerrorEater, +1), Change(BaronHelmutZemo, -1) }, diff.Commander);
         Assert.Empty(diff.MainDeck);
     }
 
@@ -184,7 +186,7 @@ public class DeckDiffTests
     [Fact]
     public void A_change_of_companion_alone_is_a_change()
     {
-        var before = DeckWith(mainDeck: [Card(SiegeRhino, 60)], sideboard: [Card(Lurrus, 1)]);
+        var before = DeckWith(mainDeck: [Card(Swamp, 60)], sideboard: [Card(Lurrus, 1)]);
         var after = before with { Companion = [Card(Lurrus, 1)] };
 
         var diff = DeckDiff.Between(before, after);
@@ -197,7 +199,7 @@ public class DeckDiffTests
     [Fact]
     public void Counts_the_commander_and_the_companion_of_a_new_deck()
     {
-        var firstSave = DeckWith(mainDeck: [Card(SiegeRhino, 59)]) with
+        var firstSave = DeckWith(mainDeck: [Card(Swamp, 99)], sideboard: [Card(Lurrus, 1)], format: "HistoricBrawl") with
         {
             Commander = [Card(BaronHelmutZemo, 1)],
             Companion = [Card(Lurrus, 1)],

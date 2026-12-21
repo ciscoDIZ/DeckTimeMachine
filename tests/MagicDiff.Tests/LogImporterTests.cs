@@ -328,9 +328,9 @@ public sealed class LogImporterTests : IDisposable
     [Fact]
     public async Task Keeps_the_commander_of_a_save()
     {
-        var withCommander = WithCommander(SaveLine(), First);
+        var brawl = WithCommander(WithFormat(SaveLine(), "Brawl"), First);
 
-        await Import(withCommander);
+        await Import(brawl);
 
         Assert.Contains("\nCommander\n1 91482\n", CommittedSnapshot(JeskaiId));
     }

@@ -287,10 +287,13 @@ public class CommitMessageTests
     // --- Commander and companion ----------------------------------------------------------------
 
     private static readonly CardPrinting BaronHelmutZemo = new(104982, "Baron Helmut Zemo", "msh", "87");
+    private static readonly CardPrinting ValgavothTerrorEater = new(92200, "Valgavoth, Terror Eater", "dsk", "120");
     private static readonly CardPrinting Lurrus = new(71293, "Lurrus of the Dream-Den", "iko", "226");
+    private static readonly CardPrinting Swamp = new(70763, "Swamp", "thb", "252");
 
     private static readonly IReadOnlyDictionary<int, CardPrinting> KnownWithLeaders =
-        new[] { SiegeRhino, Thoughtseize, Reanimate, BaronHelmutZemo, Lurrus }.ToDictionary(card => card.ArenaId);
+        new[] { Thoughtseize, Reanimate, BaronHelmutZemo, ValgavothTerrorEater, Lurrus, Swamp }
+            .ToDictionary(card => card.ArenaId);
 
     /// <summary>A Brawl deck is 59 cards and its commander: Arena counts it as 60.</summary>
     [Fact]
@@ -298,12 +301,15 @@ public class CommitMessageTests
     {
         var diff = Diff(
             oldName: null,
-            mainDeck: [Change(SiegeRhino, +59)],
+            newName: "Baron Helmut Zemo",
+            oldFormat: null,
+            newFormat: "Brawl",
+            mainDeck: [Change(Swamp, +59)],
             commander: [Change(BaronHelmutZemo, +1)]);
 
         var message = CommitMessage.For(diff, KnownWithLeaders);
 
-        Assert.Equal("Created Esper Agent Blink (60 + 0)", message);
+        Assert.Equal("Created Baron Helmut Zemo (60 + 0)", message);
     }
 
     /// <summary>The companion is one of the fifteen in the sideboard already.</summary>
@@ -312,21 +318,27 @@ public class CommitMessageTests
     {
         var diff = Diff(
             oldName: null,
-            mainDeck: [Change(SiegeRhino, +60)],
-            sideboard: [Change(Thoughtseize, +14), Change(Lurrus, +1)],
+            newName: "Lurrus Tempo",
+            oldFormat: null,
+            mainDeck: [Change(Swamp, +60)],
+            sideboard: [Change(Thoughtseize, +4), Change(Reanimate, +4), Change(Swamp, +6), Change(Lurrus, +1)],
             companion: [Change(Lurrus, +1)]);
 
         var message = CommitMessage.For(diff, KnownWithLeaders);
 
-        Assert.Equal("Created Esper Agent Blink (60 + 15)", message);
+        Assert.Equal("Created Lurrus Tempo (60 + 15)", message);
     }
 
     [Fact]
     public void Names_the_commander_and_the_companion_that_change_before_the_other_cards()
     {
         var diff = Diff(
+            oldName: "Baron Helmut Zemo",
+            newName: "Baron Helmut Zemo",
+            oldFormat: "HistoricBrawl",
+            newFormat: "HistoricBrawl",
             mainDeck: [Change(Reanimate, +1)],
-            commander: [Change(SiegeRhino, -1), Change(BaronHelmutZemo, +1)],
+            commander: [Change(ValgavothTerrorEater, -1), Change(BaronHelmutZemo, +1)],
             companion: [Change(Lurrus, -1)]);
 
         var message = CommitMessage.For(diff, KnownWithLeaders);
@@ -334,7 +346,7 @@ public class CommitMessageTests
         Assert.Equal(
             [
                 "+1 Baron Helmut Zemo (commander)",
-                "-1 Siege Rhino (commander)",
+                "-1 Valgavoth, Terror Eater (commander)",
                 "-1 Lurrus of the Dream-Den (companion)",
                 "+1 Reanimate",
             ],

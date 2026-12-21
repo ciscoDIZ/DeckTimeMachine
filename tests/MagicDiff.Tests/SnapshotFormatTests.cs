@@ -222,9 +222,9 @@ public class SnapshotFormatTests
     [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n4 72308\n\nDeck\n\nSideboard\n")]
     [InlineData("Name: Sideboard Tricks\nFormat: Timeless\n\nDeck\n4 72308\n")]
     [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nDeck\n4 72308 1\n\nSideboard\n")]
-    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nCommander\n\nDeck\n\nSideboard\n")]
-    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nCompanion\n1 71293\n\nCommander\n1 104982\n\nDeck\n\nSideboard\n")]
-    [InlineData("Name: Jeskai Stella-Copy\nFormat: Timeless\n\nDeck\n\nCommander\n1 104982\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Brawl\n\nCommander\n\nDeck\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: HistoricBrawl\n\nCompanion\n1 71293\n\nCommander\n1 104982\n\nDeck\n\nSideboard\n")]
+    [InlineData("Name: Jeskai Stella-Copy\nFormat: Brawl\n\nDeck\n\nCommander\n1 104982\n\nSideboard\n")]
     public void Rejects_text_it_did_not_render(string text)
     {
         Assert.Throws<FormatException>(() => SnapshotFormat.Parse(AnyId, text));
@@ -239,7 +239,7 @@ public class SnapshotFormatTests
     [Fact]
     public void Writes_the_commander_and_the_companion_before_the_deck()
     {
-        var deck = DeckWith(mainDeck: [Card(72308, 4)], sideboard: [Card(71293, 1)]) with
+        var deck = DeckWith(mainDeck: [Card(70763, 99)], sideboard: [Card(71293, 1)], format: "HistoricBrawl") with
         {
             Commander = [Card(104982, 1)],
             Companion = [Card(71293, 1)],
@@ -250,7 +250,7 @@ public class SnapshotFormatTests
         Assert.Equal(
             Lines(
                 "Name: Jeskai Stella-Copy",
-                "Format: Timeless",
+                "Format: HistoricBrawl",
                 "",
                 "Commander",
                 "1 104982",
@@ -259,7 +259,7 @@ public class SnapshotFormatTests
                 "1 71293",
                 "",
                 "Deck",
-                "4 72308",
+                "99 70763",
                 "",
                 "Sideboard",
                 "1 71293"),
@@ -269,18 +269,18 @@ public class SnapshotFormatTests
     [Fact]
     public void Writes_only_the_sections_that_have_cards()
     {
-        var brawl = DeckWith(mainDeck: [Card(72308, 59)]) with { Commander = [Card(104982, 1)] };
+        var brawl = DeckWith(mainDeck: [Card(70763, 59)], format: "Brawl") with { Commander = [Card(104982, 1)] };
 
         var text = SnapshotFormat.Render(brawl);
 
-        Assert.StartsWith(Lines("Name: Jeskai Stella-Copy", "Format: Timeless", "", "Commander", "1 104982", "", "Deck"), text);
+        Assert.StartsWith(Lines("Name: Jeskai Stella-Copy", "Format: Brawl", "", "Commander", "1 104982", "", "Deck"), text);
         Assert.DoesNotContain("Companion", text);
     }
 
     [Fact]
     public void Parses_back_the_commander_and_the_companion()
     {
-        var deck = DeckWith(mainDeck: [Card(72308, 4)], sideboard: [Card(71293, 1)]) with
+        var deck = DeckWith(mainDeck: [Card(70763, 99)], sideboard: [Card(71293, 1)], format: "HistoricBrawl") with
         {
             Commander = [Card(104982, 1)],
             Companion = [Card(71293, 1)],

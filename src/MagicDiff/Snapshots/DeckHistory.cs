@@ -49,10 +49,30 @@ public sealed class DeckHistory(string repositoryPath)
             .ToList();
     }
 
-    /// <summary>The decks whose name contains the query, ignoring case, or whose id starts with it.</summary>
-    public IReadOnlyList<DeckSummary> Find(string query) => Decks()
-        .Where(summary => summary.Name.ToLowerInvariant().Contains(query.ToLowerInvariant()) || summary.DeckId.ToString().StartsWith(query.ToLowerInvariant()))
-        .ToList();
+    /// <summary>
+    /// The decks whose name contains the query, or whose id starts with it, ignoring case. When a query
+    /// of seven characters or more starts an id, only the decks with that id are returned: a deck
+    /// imported back from Arena carries the original's short id in its name.
+    /// </summary>
+    public IReadOnlyList<DeckSummary> Find(string query)
+    {
+        var deckSummaries = Decks()
+            .Where(summary => summary.Name.ToLowerInvariant().Contains(query.ToLowerInvariant()) ||
+                              summary.DeckId.ToString().StartsWith(query.ToLowerInvariant()))
+            .ToList();
+        if (query.Length >= 7 && deckSummaries.Any(IdMatches))
+        {
+            return deckSummaries
+                .Where(IdMatches) 
+                .ToList();
+        }
+        return deckSummaries;
+
+        bool IdMatches(DeckSummary deck)
+        {
+            return deck.DeckId.ToString().StartsWith(query.ToLowerInvariant());
+        }
+    }
 
     /// <summary>The versions of one deck, the newest first.</summary>
     public IReadOnlyList<DeckVersion> Versions(Guid deckId)
@@ -100,7 +120,7 @@ public sealed class DeckHistory(string repositoryPath)
 
         using var repository = new Repository(repositoryPath);
         var entries = LogEntries(deckId, repository);
-        if (number < 1|| number > entries.Count)
+        if (number < 1 || number > entries.Count)
         {
             return null;
         }

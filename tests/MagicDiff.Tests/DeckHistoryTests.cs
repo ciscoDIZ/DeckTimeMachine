@@ -350,4 +350,44 @@ public sealed class DeckHistoryTests : IDisposable
 
         Assert.Equal(RaphAndMike, Assert.Single(found).DeckId);
     }
+
+    /// <summary>
+    /// A deck exported to Arena and imported back carries the original's short id in its name:
+    /// <code>
+    /// de9da4a  Raph &amp; Mike Reanimator
+    /// b529d86  Raph &amp; Mike Reanimator [de9da4a.0a8424e]
+    /// </code>
+    /// </summary>
+    [Theory]
+    [InlineData("de9da4a")]
+    [InlineData("DE9DA4A")]
+    public void Find_prefers_an_id_to_a_name(string query)
+    {
+        var importedBack = Guid.Parse("b529d868-4be7-47e3-9cff-5d714bebad26");
+        Save(RaphAndMike, Monday, "Raph & Mike Reanimator");
+        Save(importedBack, Tuesday, "Raph & Mike Reanimator [de9da4a.0a8424e]");
+
+        var found = History.Find(query);
+
+        Assert.Equal(RaphAndMike, Assert.Single(found).DeckId);
+    }
+
+    /// <summary>
+    /// Fewer than seven characters can start an id by chance, so they do not hide the names:
+    /// <code>
+    /// 5c1e7a9  Esper Agent Blink
+    /// de9da4a  5 Colors Niv-Mizzet
+    /// </code>
+    /// </summary>
+    [Fact]
+    public void Find_does_not_prefer_an_id_when_the_query_is_short()
+    {
+        var idStartingWithFive = Guid.Parse("5c1e7a94-6d02-4b7f-9a35-08e4c2d1f6b3");
+        Save(idStartingWithFive, Monday, "Esper Agent Blink");
+        Save(RaphAndMike, Tuesday, "5 Colors Niv-Mizzet");
+
+        var found = History.Find("5");
+
+        Assert.Equal([RaphAndMike, idStartingWithFive], found.Select(deck => deck.DeckId));
+    }
 }

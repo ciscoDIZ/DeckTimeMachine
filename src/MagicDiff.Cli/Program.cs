@@ -228,32 +228,27 @@ async Task<int> Diff(string query, int? from, int? to, string? path, Cancellatio
         .Concat(deckDiff.Companion)
         .Select(change => change.CardId);
     var cards = await lookup.ResolveAsync(cardIds, ct);
-    var commander = NamedChange.From(deckDiff.Commander, cards);
-    var companion = NamedChange.From(deckDiff.Companion, cards);
-    var mainDeck = NamedChange.From(deckDiff.MainDeck, cards);
-    var sideboard = NamedChange.From(deckDiff.Sideboard, cards);
-    var hasNoCardChanges = commander.Count == 0 && companion.Count == 0 && mainDeck.Count == 0 &&
-                           sideboard.Count == 0 && deckDiff.OldName == deckDiff.NewName &&
-                           deckDiff.OldFormat == deckDiff.NewFormat;
-    if (hasNoCardChanges)
-    {
-        Console.WriteLine("Only printings changed.");
-        return 0;
-    }
 
-    PrintSection("Commander", commander);
-    PrintSection("Companion", companion);
-    PrintSection("Deck", mainDeck);
-    PrintSection("Sideboard", sideboard);
+    Section("Commander", deckDiff.Commander);
+    Section("Companion", deckDiff.Companion);
+    Section("Deck", deckDiff.MainDeck);
+    Section("Sideboard", deckDiff.Sideboard);
     return 0;
 
-    void PrintSection(string section, IReadOnlyList<NamedChange> changes)
+    void Section(string section, IReadOnlyList<CardChange> changes)
     {
-        if (changes.Count == 0) return;
+        var namedChanges = NamedChange.From(changes, cards);
+        var printingChanges = PrintingChange.From(changes, cards);
+        if (namedChanges.Count == 0 && printingChanges.Count == 0) return;
         Console.WriteLine(section);
-        foreach (var cardChange in changes)
+        foreach (var namedChange in namedChanges)
         {
-            Console.WriteLine($"{cardChange.Delta:+0;-0} {cardChange.Card}");
+            Console.WriteLine($"{namedChange.Delta:+0;-0} {namedChange.Card}");
+        }
+
+        foreach (var printingChange in printingChanges)
+        {
+            Console.WriteLine(printingChange.Describe());
         }
     }
 }

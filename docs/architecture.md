@@ -430,6 +430,8 @@ with raw ids: what never waits on the index is the save, not the clock.
 | Order | The commander, the companion, the main deck, then the sideboard. Within each, cards going up, then cards going down; within those, alphabetical by name, unknown ids last, by id |
 | Sideboard | `+1 Duress (SB)`. A card moved to the sideboard shows twice: `-1 Duress, +1 Duress (SB)` |
 | Commander, companion | `+1 Baron Helmut Zemo (commander)`, `+1 Lurrus of the Dream-Den (companion)`. A new companion also shows in the sideboard, where Arena adds it: `+1 Lurrus of the Dream-Den (SB)`, sorted there by name like any other card |
+| Printings | The printings of a card are added up by name: `-1 Daxos (THB), +2 Daxos (MUL)` is `+1 Daxos, Blessed by the Sun` |
+| Change of printing | Copies that stay the same in other printings: `Daxos, Blessed by the Sun (THB 9 → MUL 67)`. The set in capitals, the copies only when more than one, each side by set, then number: `(2 MAR 20 → OMB 20, OTP 18)`. It goes after the cards of its section, with its suffix: `Duress (XLN 105 → M21 96) (SB)`. Alone, it reads `Changed printings: Daxos, Blessed by the Sun (THB 9 → MUL 67)`; with any other change, there is no prefix |
 | Unknown card | `+1 [arena:91482]`, as in the export |
 | New deck | `Created Esper Agent Blink (60 + 15)`, without listing the cards; `(60 + 0)` when it has no sideboard; a Brawl deck's commander counts in the main deck, as Arena counts it, so 59 cards and a commander are `(60 + 0)`, and a companion counts once, in the sideboard; `Created Esper Agent Blink (empty)` when it has no cards at all |
 | Rename | `Renamed Esper Blink → Esper Agent Blink` |
@@ -802,10 +804,15 @@ it needs no option of its own.
 
 **Printings of a card are added up, by name.** Arena's id belongs to a printing, so swapping a
 Counterspell for another with different art is `-1` and `+1` of the same card to `DeckDiff`, and no
-change to whoever plays the deck. `NamedChange.From` adds them up and drops what comes to zero; when
-nothing else is left, the command says `Only printings changed.` Adding by name is safe because a
-name is a card's identity in the rules, and the index holds every name in English. The snapshot
-still keeps the exact printing.
+change to whoever plays the deck. `NamedChange.From` adds them up and drops what comes to zero.
+Adding by name is safe because a name is a card's identity in the rules, and the index holds every
+name in English. The snapshot still keeps the exact printing.
+
+**A change of printing is still shown**, after the cards of its section, as in the commit message:
+`Duress (XLN 105 → M21 96)`. `PrintingChange.From` gathers the cards whose copies stay the same
+and whose printings change. A new art is a change the player made, and going back by hand means
+picking the old one again, so it is not hidden. A card that also changes copies shows only its
+copies: `-1 Daxos THB, +2 Daxos MUL` is `+1 Daxos, Blessed by the Sun`.
 
 **Each section is added up apart.** Moving a card to the sideboard is `-1` in one and `+1` in the
 other: added together they would cancel out, and the change would disappear. A section without

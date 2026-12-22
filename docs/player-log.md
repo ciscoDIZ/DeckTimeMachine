@@ -409,6 +409,8 @@ response. Editing the cards does move it. Whether changing only the format does 
   whose Lurrus line was not written as Arena expects came in with Lurrus in the main deck, 100
   cards and a commander, `IsCompanionValid` false; the player made it the companion by hand. An
   export has to write it under `Companion`, as Arena's own export does.
+- **A card cannot be given by its id.** On 2026-12-22 a list with the line `4 73905`, the id of
+  Thoughtseize, was not imported: Arena took the number for the name of a card.
 - In one library, imported or cloned decks with a repeated name carry the suffixes `(2)`, `(3)`
   and `(4)`; no `(1)` exists.
 

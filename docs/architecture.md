@@ -432,7 +432,7 @@ with raw ids: what never waits on the index is the save, not the clock.
 | Commander, companion | `+1 Baron Helmut Zemo (commander)`, `+1 Lurrus of the Dream-Den (companion)`. A new companion also shows in the sideboard, where Arena adds it: `+1 Lurrus of the Dream-Den (SB)`, sorted there by name like any other card |
 | Printings | The printings of a card are added up by name: `-1 Daxos (THB), +2 Daxos (MUL)` is `+1 Daxos, Blessed by the Sun` |
 | Change of printing | Copies that stay the same in other printings: `Daxos, Blessed by the Sun (THB 9 → MUL 67)`. The set in capitals, the copies only when more than one, each side by set, then number: `(2 MAR 20 → OMB 20, OTP 18)`. It goes after the cards of its section, with its suffix: `Duress (XLN 105 → M21 96) (SB)`. Alone, it reads `Changed printings: Daxos, Blessed by the Sun (THB 9 → MUL 67)`; with any other change, there is no prefix |
-| Unknown card | `+1 [arena:91482]`, as in the export |
+| Unknown card | `+1 [arena:91482]` |
 | New deck | `Created Esper Agent Blink (60 + 15)`, without listing the cards; `(60 + 0)` when it has no sideboard; a Brawl deck's commander counts in the main deck, as Arena counts it, so 59 cards and a commander are `(60 + 0)`, and a companion counts once, in the sideboard; `Created Esper Agent Blink (empty)` when it has no cards at all |
 | Rename | `Renamed Esper Blink → Esper Agent Blink` |
 | Change of format | `Format Historic → Timeless`; a format that was not known reads `unknown`, as in the snapshot |
@@ -470,10 +470,10 @@ Sideboard
   worth another try, means going back to the old plan, under its old name. Arena's import
   creates a new deck, and that is what this case wants: the old version comes back as a deck of
   its own, with a history of its own from there on.
-- **Every line is written in Arena's format**, which needs every card resolved. A card the
-  index does not know cannot be written in a form Arena would import, so it is shown as
-  `[arena:91482]`: obvious to a reader, and impossible to mistake for a card name, so the import
-  fails visibly on that line instead of bringing in something else.
+- **A deck with an unknown card is not exported.** Every line is written in Arena's format, which
+  needs the card's name: Arena reads an id in its place as the name of a card, and the import fails
+  (see [player-log.md](player-log.md#importing-a-deck)). A text nobody can import is of no use, so
+  the export stops and names every card the index does not know.
 - **Set codes come from Scryfall**, and for a few older sets they are not the ones Arena uses
   (from memory, unverified: Dominaria is `DOM` on Scryfall and `DAR` on Arena). A line can read
   correctly and still not import. To be tested against the client when the export is built, and

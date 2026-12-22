@@ -15,15 +15,20 @@ public sealed record NamedChange(string Card, int Delta)
     public static IReadOnlyList<NamedChange> From(
         IReadOnlyList<CardChange> changes,
         IReadOnlyDictionary<int, CardPrinting> cards) => changes
-        .GroupBy(change => cards.TryGetValue(change.CardId, out var card) ? card.Name : $"[arena:{change.CardId}]")
+        .GroupBy(change => cards.TryGetValue(change.CardId, out var card)
+            ? (card.Name, UnknownId: (int?)null)
+            : (Name: (string?)null, UnknownId: (int?)change.CardId))
         .ToDictionary(
             group => group.Key,
             group => group.Select(change => change.Delta).Sum()
         )
         .Where(pair => pair.Value != 0)
         .OrderBy(pair => pair.Value < 0)
-        .ThenBy(pair => pair.Key.StartsWith("[arena:"))
-        .ThenBy(pair => pair.Key, StringComparer.Ordinal)
-        .Select(pair => new NamedChange(Card: pair.Key, Delta: pair.Value))
+        .ThenBy(pair => pair.Key.UnknownId is not null)
+        .ThenBy(pair => pair.Key.Name, StringComparer.Ordinal)
+        .ThenBy(pair => pair.Key.UnknownId)
+        .Select(pair =>
+            new NamedChange(Card: pair.Key.UnknownId == null ? pair.Key.Name! : $"[arena:{pair.Key.UnknownId}]",
+                Delta: pair.Value))
         .ToList();
 }

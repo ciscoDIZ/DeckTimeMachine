@@ -40,15 +40,23 @@ public static class CommitMessage
         ];
         List<string> blocks = changes.Count > 0 ? [..parts, string.Join(", ", changes)] : parts;
         var line = string.Join("; ", blocks);
+        var onlyPrintings = parts.Count == 0 && changes.Count > 0 &&
+            new[] { diff.Commander, diff.Companion, diff.MainDeck, diff.Sideboard }
+                .All(section => NamedChange.From(section, cards).Count == 0);
+        if (onlyPrintings)
+        {
+            line = $"Changed printings: {line}";
+        }
         return line.Length <= 72 ? line : Overflowed([..parts, ..changes]);
-        
-        IEnumerable<string> Section(IReadOnlyList<CardChange> cardChanges, string suffix = "") => cardChanges
-            .OrderBy(c => c.Delta < 0)
-            .ThenBy(c => !cards.ContainsKey(c.CardId))
-            .ThenBy(c => cards.GetValueOrDefault(c.CardId)?.Name, StringComparer.Ordinal)
-            .ThenBy(c => c.CardId)
-            .Select(c => $"{c.Delta:+0;-0} {cards.GetValueOrDefault(c.CardId)?.Name ?? $"[arena:{c.CardId}]"}{suffix}");
-        
+
+        IEnumerable<string> Section(IReadOnlyList<CardChange> cardChanges, string suffix = "") =>
+        [
+            .. NamedChange.From(cardChanges, cards)
+                .Select(namedChange => $"{namedChange.Delta:+0;-0} {namedChange.Card}{suffix}"),
+            .. PrintingChange.From(cardChanges, cards)
+                .Select(printingChange => $"{printingChange.Describe()}{suffix}"),
+        ];
+
         string Overflowed(List<string> all)
         {
             var summary = $"{all.Count} changes: ";

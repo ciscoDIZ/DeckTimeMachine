@@ -68,6 +68,27 @@ public class PrintingChangeTests
         Assert.Equal(["Reanimate (2 MAR 20 → OMB 20, OTP 18)"], Described(changes));
     }
 
+    /// <summary>The same change read backwards, as <c>dtm diff</c> does to go back a version.</summary>
+    [Fact]
+    public void Lists_several_printings_on_the_side_before()
+    {
+        var changes = PrintingChange.From(
+            [Change(ReanimateOtp, -1), Change(ReanimateMar, +2), Change(ReanimateOmb, -1)],
+            Known);
+
+        Assert.Equal(["Reanimate (OMB 20, OTP 18 → 2 MAR 20)"], Described(changes));
+    }
+
+    [Fact]
+    public void Counts_the_copies_of_each_printing_apart()
+    {
+        var changes = PrintingChange.From(
+            [Change(ReanimateMar, -4), Change(ReanimateOtp, +2), Change(ReanimateOmb, +2)],
+            Known);
+
+        Assert.Equal(["Reanimate (4 MAR 20 → 2 OMB 20, 2 OTP 18)"], Described(changes));
+    }
+
     /// <summary>Only the copy that moved: a second MAR that stays is not part of the change.</summary>
     [Fact]
     public void Shows_only_the_copies_that_moved()

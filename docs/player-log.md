@@ -418,6 +418,11 @@ response. Editing the cards does move it. Whether changing only the format does 
 - **A line with only the name is accepted.** On 2026-12-24 `4 Chrome Mox` came in, and so did
   Dauthi Voidwalker, Mother of Runes, Desert Cenote and the split card `Life // Death`, all with
   no set and no number.
+- **A rebalanced card comes in as the original.** On 2026-12-24 `4 A-Teferi, Time Raveler` and
+  `4 Teferi, Time Raveler` were both accepted, in decks Arena made `Historic`, and both came back
+  as `69670`, the original, not `81199`, the rebalanced one. The text cannot choose between them,
+  so the export does nothing about it. Whether Arena plays the rebalanced one anyway is not in
+  these lines.
 - **A companion Arena does not read as one becomes a card of the deck.** On 2026-12-21 a list
   whose Lurrus line was not written as Arena expects came in with Lurrus in the main deck, 100
   cards and a commander, `IsCompanionValid` false; the player made it the companion by hand. An

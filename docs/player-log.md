@@ -405,12 +405,19 @@ response. Editing the cards does move it. Whether changing only the format does 
 - **The printing is not always kept.** Of 21 lines, 20 came back with the id asked for.
   `4 Reanimate (MAR) 20` came back as three printings: 2 of `90716` (OTP), 1 of `104871` (MAR)
   and 1 of `98032` (OMB).
-- **The player's default printing wins.** Seen in the client on 2026-12-24: a card with a default
-  printing set comes in as that one, even when the line asks for another. With no default, Arena
-  uses printings the player owns, which would explain the three of Reanimate. The log shows
-  neither the defaults nor the copies owned.
-- **A line with only the name is accepted.** On 2026-12-24 `4 Chrome Mox`, with no set and no
-  number, was imported, its printing chosen by the same rule.
+- **The default printing is not applied on import, but with a button afterwards.** On 2026-12-24
+  the same line, with a default printing set for Reanimate, came back in the same three printings.
+  The deck builder's button to apply styles then turned all four into the default, `104871`
+  (MAR), and saving the deck logged it. No other card of the deck changed, on import or after.
+- **The name is what counts; the set and the number may be ignored.** On 2026-12-24 the same list
+  was imported three times, with four Llanowar Elves as `(DAR) 168`, as `(DOM) 168`, Scryfall's
+  code for the set, and as `(ZZZ) 999`, which does not exist. All three were accepted and came
+  back alike: 3 of `67440` (DAR) and 1 of `68310` (M19). Why that split is unknown; it is not for
+  lack of copies, since the player owns the four from Dominaria. Whether a set is ever followed is
+  unknown too.
+- **A line with only the name is accepted.** On 2026-12-24 `4 Chrome Mox` came in, and so did
+  Dauthi Voidwalker, Mother of Runes, Desert Cenote and the split card `Life // Death`, all with
+  no set and no number.
 - **A companion Arena does not read as one becomes a card of the deck.** On 2026-12-21 a list
   whose Lurrus line was not written as Arena expects came in with Lurrus in the main deck, 100
   cards and a commander, `IsCompanionValid` false; the player made it the companion by hand. An
@@ -609,13 +616,14 @@ A sample of these cases is the fixture `scryfall-default-cards-sample.jsonl`.
 
 - **Same name on every card that has the id**: one of them is kept. The name is what a diff
   shows, and it is not in doubt.
-- **Different names**: none is kept, and the id reads as unknown, shown raw. Picking one would
-  risk showing Urza's Bauble in a deck that holds Doublecast, and could flip from one download
-  to the next with the order of the file. A visible gap is better than a wrong name, as with
-  `Format: unknown`.
+- **Different names**: none is kept, and the id reads as unknown, shown raw, unless 17Lands' card
+  list has it (see below). Picking one would risk showing Urza's Bauble in a deck that holds
+  Doublecast, and could flip from one download to the next with the order of the file. A visible
+  gap is better than a wrong name, as with `Format: unknown`.
 
 Which printing to keep when the name agrees and the set does not (Siege Rhino in `EA1` or
-`KTK`) does not matter for a diff. It will for the clipboard export, and is left to it.
+`KTK`) does not matter for a diff, and little for the export: Arena may import another printing
+anyway (see "Importing a deck").
 
 ### Names are in English
 
@@ -740,6 +748,16 @@ have the id, they do not always agree:
 - **A few names are not card names**: `[Land]`, `[Face-Down Card]`, `[Day]` and `[Night]`, all
   listed as tokens of `ANA`. Their ids are not in Arena's own database. One name is
   damaged: `Bespoke Bō` reads `Bespoke B?`.
+
+**It completes Scryfall's index, decided on 2026-12-23.** Only the ids that index lacks are taken,
+with their name and set and no collector number; where both have one, Scryfall's stays, wrong
+names included, since they are three. In the author's decks, 16 ids had no name with Scryfall
+alone, Chrome Mox (SPG) among them, and none after completing it. Second faces, tokens and the
+names that are not cards come in too: no deck asks for them, so they are not filtered.
+
+It is downloaded with Scryfall's file, never on its own. If it cannot be had, that is not a failed
+download: the index is Scryfall's alone, saved as usual, and the cards it lacks show as raw ids
+until the next refresh.
 
 A sample is the fixture `17lands-cards-sample.csv`.
 

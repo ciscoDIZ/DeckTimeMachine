@@ -72,6 +72,12 @@ your clipboard in Arena's import format and you press Import in the client. It i
 but Arena's import creates a *new* deck rather than overwriting the current one, so this forks
 your history: the imported deck starts its own timeline, under the name that version had.
 
+**The art may change on the way.** When Arena imports a deck it can swap a card for another
+printing of the same card, whatever the list asks for. The deck plays the same, but your history
+may show changes of printing you did not make, such as `Reanimate (MAR 20 → OTP 18)`. To get your
+art back, set a default printing for the card in Arena and use the deck builder's button to apply
+styles.
+
 Use the diff when you can. Use the clipboard when the deck has drifted too far to patch by hand.
 
 ## Planned: which version was actually good

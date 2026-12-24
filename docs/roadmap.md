@@ -120,13 +120,13 @@ Roughly in order of expected value, not committed to:
   copies, a sideboard of fifteen or, in best of one, of seven (to be confirmed in the client), a
   commander. Small rules combined per format are the idea to try first, rather than one class
   per format.
-- **Collector numbers for the cards 17Lands completes** — known debt, of little weight. A card
-  whose id only 17Lands has comes without its number, so it is exported by name alone. Arena puts
-  the player's default printing before the one a line asks for, so the number would matter only
-  for a card with no default. Scryfall does have many of those cards, only without an `arena_id`:
-  they would be matched by name, with the set just to choose among printings, since the two
-  sources do not always agree on it. The case without a number stays for those that do not match.
-  See [player-log.md](player-log.md#17lands-card-list).
+- **Collector numbers for the cards 17Lands completes** — known debt, perhaps not worth paying. A
+  card whose id only 17Lands has comes without its number, so it is exported by name alone. That
+  is enough: Arena picks the printing itself, and accepted a set and a number that
+  do not exist as if they were right (see [player-log.md](player-log.md#importing-a-deck)). What
+  is left to gain is showing the number in a change of printing. Scryfall does have many of those
+  cards, only without an `arena_id`: they would be matched by name, with the set just to choose
+  among printings.
 - **Manual checkpoints** — name a version you want to come back to, stored as a git tag.
 - **Avalonia desktop UI** — once the core logic is solid. Never before.
 - **Richer diff presentation** — additions, removals and quantity changes rendered distinctly.
@@ -146,7 +146,8 @@ that shows it.
   name (see [architecture.md](architecture.md#continuing-a-deck-after-a-revert)).
   The fixture is `deck-import-v3.log`.
 - **Which source for the card index, Scryfall or Arena's own database?** Settled on 2026-12-04:
-  Scryfall (see [player-log.md](player-log.md#arenas-own-card-database)). Still open: how many
+  Scryfall (see [player-log.md](player-log.md#arenas-own-card-database)), completed since
+  2026-12-23 with [17Lands' card list](player-log.md#17lands-card-list). Still open: how many
   ids of a real library each one resolves, to know what Arena's set codes would be worth. Either
   way the index is a small JSON file loaded into a dictionary: a database of our own is more
   than one lookup by id needs.

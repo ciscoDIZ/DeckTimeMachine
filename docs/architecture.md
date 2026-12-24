@@ -417,10 +417,10 @@ history says changed.
   asynchronous, so the importer is too, and the CLI passes it the token of Ctrl+C.
 
 **A first run waits for the card index.** With no index, the first commit waits for Scryfall's
-bulk file, and the CLI says `Downloading the card index…` so it does not look stuck. That happens
-once. Not waiting would leave the first import, usually everything the log holds, with raw ids
-for good, since commits already made are not rewritten. A download that fails still commits,
-with raw ids: what never waits on the index is the save, not the clock.
+bulk file and 17Lands' card list, and the CLI says `Downloading the card index…` so it does not
+look stuck. That happens once. Not waiting would leave the first import, usually everything the
+log holds, with raw ids for good, since commits already made are not rewritten. A download that
+fails still commits, with raw ids: what never waits on the index is the save, not the clock.
 
 **The format of the message:**
 
@@ -474,10 +474,19 @@ Sideboard
   needs the card's name: Arena reads an id in its place as the name of a card, and the import fails
   (see [player-log.md](player-log.md#importing-a-deck)). A text nobody can import is of no use, so
   the export stops and names every card the index does not know.
-- **Set codes come from Scryfall**, and for a few older sets they are not the ones Arena uses
-  (from memory, unverified: Dominaria is `DOM` on Scryfall and `DAR` on Arena). A line can read
-  correctly and still not import. To be tested against the client when the export is built, and
-  corrected in the export, where it costs no history.
+- **A card without a collector number goes by its name alone**, `4 Chrome Mox`, without its set
+  either. Those are the cards only 17Lands names (see
+  [player-log.md](player-log.md#17lands-card-list)). Arena imports the line, and picks the
+  printing.
+- **The exact printing cannot be promised.** Arena may import a card in other printings than the
+  one the line asks for (see [player-log.md](player-log.md#importing-a-deck)). The cards come
+  back; their art may not. The history then shows changes of printing the player did not make.
+  They are explained in the README instead of hidden: DTM cannot tell them from a new art the
+  player chose.
+- **Set codes come from Scryfall**, and for a few older sets they are not the ones Arena uses:
+  Dominaria is `DOM` on Scryfall and `DAR` in Arena's own database. The export does not translate
+  them, since it makes no difference: a list came back with the same ids with either code, and
+  even with one that does not exist (see [player-log.md](player-log.md#importing-a-deck)).
 
 The two examples are the same deck. Apart from `72308`, which Scryfall resolves to Languish,
 the pairings of ids to cards in them are illustrative.
@@ -812,7 +821,8 @@ name in English. The snapshot still keeps the exact printing.
 `Duress (XLN 105 → M21 96)`. `PrintingChange.From` gathers the cards whose copies stay the same
 and whose printings change. A new art is a change the player made, and going back by hand means
 picking the old one again, so it is not hidden. A card that also changes copies shows only its
-copies: `-1 Daxos THB, +2 Daxos MUL` is `+1 Daxos, Blessed by the Sun`.
+copies: `-1 Daxos THB, +2 Daxos MUL` is `+1 Daxos, Blessed by the Sun`. A printing without a
+collector number shows only its set: `Reanimate (MAR → OTP 18)`.
 
 **Each section is added up apart.** Moving a card to the sideboard is `-1` in one and `+1` in the
 other: added together they would cancel out, and the change would disappear. A section without
@@ -884,7 +894,7 @@ for elevated privileges is not this one.**
 | Avalonia now | It is the right UI choice — but only once the core logic works. UI first would mean debugging bindings instead of the log parser. |
 | Native AOT | Fighting trimming warnings across Avalonia and LibGit2Sharp costs real time and is not what makes this project good. Deferred, not rejected forever. |
 | Shell out to `git` | Fragile output parsing plus an external dependency. |
-| Card metadata from Scryfall in v1 | Mana values and colours, a network dependency and a cache, in exchange for sorting by mana curve. Not worth it yet. Names, sets and collector numbers are another matter: the card index takes them from Scryfall in v1. |
+| Card metadata from Scryfall in v1 | Mana values and colours, a network dependency and a cache, in exchange for sorting by mana curve. Not worth it yet. Names, sets and collector numbers are another matter: the card index takes them from Scryfall in v1, and from 17Lands the names and sets of the ids Scryfall lacks. |
 | Writing decks back into Arena | Impossible without modifying or automating the client, which is the line this project does not cross. |
 | A generated index file in the deck repo | Proposed to make a directory of UUID-named files browsable. It would be regenerated on every commit, so every commit would touch two files and `git log --stat` would fill with noise — a derived artefact under version control, to solve a problem the `Name:` line already solves. |
 | One repository per deck | 78 `.git` directories to store 78 small text files, and no global timeline. Path-filtered history gives the same per-deck view from one repo. |

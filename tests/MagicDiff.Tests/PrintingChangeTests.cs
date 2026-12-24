@@ -134,4 +134,15 @@ public class PrintingChangeTests
 
         Assert.Empty(changes);
     }
+
+    [Fact]
+    public void Describes_a_printing_without_a_collector_number_by_its_set()
+    {
+        var reanimateWithoutNumber = new CardPrinting(104871, "Reanimate", "mar", null);
+        var cards = new[] { reanimateWithoutNumber, ReanimateOtp }.ToDictionary(card => card.ArenaId);
+
+        var changes = PrintingChange.From([Change(reanimateWithoutNumber, -1), Change(ReanimateOtp, +1)], cards);
+
+        Assert.Equal(["Reanimate (MAR → OTP 18)"], Described(changes));
+    }
 }

@@ -115,6 +115,19 @@ public class ArenaExportTests
         Assert.Equal(["60 Swamp (THB) 252"], Section("Deck", text));
     }
 
+    /// <summary>Arena reads a set only with its number, so without one the name goes alone.</summary>
+    [Fact]
+    public void Writes_only_the_name_of_a_card_without_a_collector_number()
+    {
+        var chromeMox = new CardPrinting(95114, "Chrome Mox", "spg", null);
+        var cards = new[] { chromeMox, Swamp }.ToDictionary(card => card.ArenaId);
+        var deck = TimelessDeck(mainDeck: [Copies(4, chromeMox), Copies(56, Swamp)]);
+
+        var text = ArenaExport.Render(deck, Mark, cards);
+
+        Assert.Equal(["4 Chrome Mox", "56 Swamp (THB) 252"], Section("Deck", text));
+    }
+
     /// <summary>By id, as the snapshot keeps them, Swamp comes first and Reanimate last.</summary>
     [Fact]
     public void Sorts_the_cards_of_a_section_by_name()

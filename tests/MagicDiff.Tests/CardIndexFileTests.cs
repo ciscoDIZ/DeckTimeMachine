@@ -48,6 +48,18 @@ public sealed class CardIndexFileTests : IDisposable
     }
 
     [Fact]
+    public void Loads_a_card_without_a_collector_number()
+    {
+        var chromeMox = new CardPrinting(95114, "Chrome Mox", "spg", null);
+        var cards = new Dictionary<int, CardPrinting> { [95114] = chromeMox };
+        CardIndexFile.Save(IndexPath, new StoredCardIndex(cards, DownloadedAt));
+
+        var loaded = CardIndexFile.Load(IndexPath);
+
+        Assert.Equal(chromeMox, loaded!.Cards[95114]);
+    }
+
+    [Fact]
     public void Loads_the_time_of_the_download_with_its_offset()
     {
         var oneHourAheadOfUtc = DownloadedAt;

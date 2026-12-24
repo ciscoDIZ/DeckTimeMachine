@@ -138,3 +138,21 @@ newline. It is the listing's entry for one file, not a card, and holds no accoun
 Its `jsonl_download_uri` names the 2026-12-10 file, while the twelve lines above come from the
 2026-12-04 one. The tests serve those lines, gzipped, at that URI; the two fixtures are paired
 there and nowhere else, and nothing in them depends on the dates matching.
+
+## `17lands-cards-sample.csv`
+
+Downloaded on 2026-12-23 from `https://data.17landscapes.com/analysis_data/cards/cards.csv`, last
+modified on 2026-11-26. It holds no account data: cards only. The header and nine of the file's
+27,423 cards were kept, whole and unmodified, in the file's order.
+
+| `id` | Card | Why it is here |
+| --- | --- | --- |
+| 68814 | Doublecast (ANA) | Scryfall gives the id to two cards; this list, to one. |
+| 76955, 95114, 97070, 12553 | Dauthi Voidwalker, Chrome Mox, Desert Cenote, Mother of Runes | From real decks, and Scryfall has no `arena_id` for them. |
+| 51281 | Emrakul, the Aeons Torn (ROE) | The same, and a comma in the name, so it comes in quotes. |
+| 99609 | Life // Death (DMR) | The same, and a split card. |
+| 104871 | Reanimate (MAR) | In the Scryfall sample too, there with its collector number. |
+| 106774 | Dr. Leonard "Bones" McCoy (TRK) | Quotes in the name, doubled in the file. |
+
+The card list is by [17Lands](https://www.17lands.com/public_datasets), whose public data sets are
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless otherwise noted.

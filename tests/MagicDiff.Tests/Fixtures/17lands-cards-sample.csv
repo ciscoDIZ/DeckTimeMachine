@@ -1,0 +1,10 @@
+id,expansion,name,rarity,color_identity,mana_value,types,is_booster
+68814,ANA,Doublecast,uncommon,R,2,Sorcery,False
+76955,MH2,Dauthi Voidwalker,rare,B,2,Creature - Dauthi Rogue,True
+51281,ROE,"Emrakul, the Aeons Torn",mythic,,15,Legendary Creature - Eldrazi,True
+99609,DMR,Life // Death,uncommon,BG,3,Sorcery,True
+95114,SPG,Chrome Mox,mythic,,0,Artifact,True
+97070,Y25,Desert Cenote,rare,,0,Land - Desert,True
+12553,ULG,Mother of Runes,uncommon,W,1,Creature - Human Cleric,True
+104871,MAR,Reanimate,mythic,B,1,Sorcery,False
+106774,TRK,"Dr. Leonard ""Bones"" McCoy",rare,G,3,Legendary Creature - Human Doctor,True

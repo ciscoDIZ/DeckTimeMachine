@@ -74,10 +74,13 @@ public static class ArenaExport
         {
             return deckCards
                 .OrderBy(deckCard => cards[deckCard.CardId].Name, StringComparer.Ordinal)
-                .Select(deckCard => 
-                    $"{deckCard.Quantity} {cards[deckCard.CardId].Name} " +
-                    $"({cards[deckCard.CardId].Set.ToUpperInvariant()}) " +
-                    $"{cards[deckCard.CardId].CollectorNumber}")
+                .Select(deckCard =>
+                {
+                    string? collector = cards[deckCard.CardId].CollectorNumber;
+                    string set = cards[deckCard.CardId].Set.ToUpperInvariant();
+                    string? collectionData = collector is { } value ? $" ({set}) {collector}" : null;
+                    return $"{deckCard.Quantity} {cards[deckCard.CardId].Name}{collectionData}";
+                })
                 .ToList();
         }
     }

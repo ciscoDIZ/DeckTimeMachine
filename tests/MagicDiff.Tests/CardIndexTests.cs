@@ -84,4 +84,41 @@ public class CardIndexTests
 
         Assert.Empty(index);
     }
+
+    // --- Completing it --------------------------------------------------------------------------
+
+    [Fact]
+    public void Completes_the_index_with_the_ids_it_does_not_have()
+    {
+        var index = CardIndex.Build(FixturePrintings());
+        var chromeMox = new CardPrinting(95114, "Chrome Mox", "spg", null);
+
+        var completed = CardIndex.Complete(index, [chromeMox]);
+
+        Assert.Equal(chromeMox, completed[95114]);
+        Assert.Equal(index.Count + 1, completed.Count);
+    }
+
+    [Fact]
+    public void Keeps_the_printing_it_had_when_completing()
+    {
+        var index = CardIndex.Build(FixturePrintings());
+        var withoutNumber = new CardPrinting(104871, "Reanimate", "mar", null);
+
+        var completed = CardIndex.Complete(index, [withoutNumber]);
+
+        Assert.Equal(new CardPrinting(104871, "Reanimate", "mar", "20"), completed[104871]);
+    }
+
+    /// <summary>Scryfall gives 68814 to both Doublecast and Urza's Bauble, so Build leaves it out.</summary>
+    [Fact]
+    public void Resolves_when_completing_an_id_left_out_for_its_different_names()
+    {
+        var index = CardIndex.Build(FixturePrintings());
+        var doublecast = new CardPrinting(68814, "Doublecast", "ana", null);
+
+        var completed = CardIndex.Complete(index, [doublecast]);
+
+        Assert.Equal(doublecast, completed[68814]);
+    }
 }

@@ -1,6 +1,7 @@
 ﻿using System.CommandLine;
 using MagicDiff.Cards;
 using MagicDiff.Cards.Scryfall;
+using MagicDiff.Cards.SeventeenLands;
 using MagicDiff.Diffing;
 using MagicDiff.Importing;
 using MagicDiff.Logs;
@@ -12,7 +13,9 @@ var lookup = new CardLookup(Path.Combine(appData, "card-index.json"), async toke
 {
     Console.Error.WriteLine("Downloading the card index…");
     using var http = new HttpClient();
-    return await ScryfallBulkDownloader.DownloadAsync(http, token);
+    var scryfallCards = await ScryfallBulkDownloader.DownloadAsync(http, token);
+    var seventeenLandsCards = await SeventeenLandsDownloader.DownloadAsync(http, token);
+    return CardIndex.Complete(scryfallCards, seventeenLandsCards);
 }, TimeProvider.System);
 
 var logOption = new Option<string?>("--log") { Description = "Path to Player.log" };

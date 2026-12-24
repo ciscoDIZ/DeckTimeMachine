@@ -50,7 +50,8 @@ public sealed record PrintingChange(
         .Select(print =>
         {
             string? copies = print.Copies > 1 ? $"{print.Copies} " : null;
-            return $"{copies}{print.Printing.Set.ToUpperInvariant()} {print.Printing.CollectorNumber}";
+            string? collector = print.Printing.CollectorNumber is { } value ? $" {value}" : null;
+            return $"{copies}{print.Printing.Set.ToUpperInvariant()}{collector}";
         }));
 }
 

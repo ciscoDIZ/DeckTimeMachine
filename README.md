@@ -50,7 +50,8 @@ Deck
 ```
 
 The ids are what Arena sends, so a snapshot only changes when the deck does. Names are filled in
-when a version is shown or exported, from a local index built from Scryfall's public data.
+when a version is shown or exported, from a local index built from Scryfall's public data and
+completed with 17Lands'.
 
 ## Going back
 
@@ -159,7 +160,10 @@ approved/endorsed by Wizards. Portions of the materials used are property of Wiz
 Coast. ©Wizards of the Coast LLC. *Magic: The Gathering* and *MTG Arena* are trademarks of
 Wizards of the Coast LLC.
 
-Card names, sets and collector numbers come from [Scryfall](https://scryfall.com).
+Card names, sets and collector numbers come from [Scryfall](https://scryfall.com). The names and
+sets of the cards it has no Arena id for come from the public data sets of
+[17Lands](https://www.17lands.com/public_datasets), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Neither endorses this project.
 
 ## License
 

@@ -120,6 +120,13 @@ Roughly in order of expected value, not committed to:
   copies, a sideboard of fifteen or, in best of one, of seven (to be confirmed in the client), a
   commander. Small rules combined per format are the idea to try first, rather than one class
   per format.
+- **Collector numbers for the cards 17Lands completes** — known debt, of little weight. A card
+  whose id only 17Lands has comes without its number, so it is exported by name alone. Arena puts
+  the player's default printing before the one a line asks for, so the number would matter only
+  for a card with no default. Scryfall does have many of those cards, only without an `arena_id`:
+  they would be matched by name, with the set just to choose among printings, since the two
+  sources do not always agree on it. The case without a number stays for those that do not match.
+  See [player-log.md](player-log.md#17lands-card-list).
 - **Manual checkpoints** — name a version you want to come back to, stored as a git tag.
 - **Avalonia desktop UI** — once the core logic is solid. Never before.
 - **Richer diff presentation** — additions, removals and quantity changes rendered distinctly.

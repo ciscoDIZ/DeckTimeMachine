@@ -404,7 +404,13 @@ response. Editing the cards does move it. Whether changing only the format does 
   other `Historic`. How it chooses is unknown.
 - **The printing is not always kept.** Of 21 lines, 20 came back with the id asked for.
   `4 Reanimate (MAR) 20` came back as three printings: 2 of `90716` (OTP), 1 of `104871` (MAR)
-  and 1 of `98032` (OMB). It may follow the copies owned, which the log does not show.
+  and 1 of `98032` (OMB).
+- **The player's default printing wins.** Seen in the client on 2026-12-24: a card with a default
+  printing set comes in as that one, even when the line asks for another. With no default, Arena
+  uses printings the player owns, which would explain the three of Reanimate. The log shows
+  neither the defaults nor the copies owned.
+- **A line with only the name is accepted.** On 2026-12-24 `4 Chrome Mox`, with no set and no
+  number, was imported, its printing chosen by the same rule.
 - **A companion Arena does not read as one becomes a card of the deck.** On 2026-12-21 a list
   whose Lurrus line was not written as Arena expects came in with Lurrus in the main deck, 100
   cards and a commander, `IsCompanionValid` false; the player made it the companion by hand. An
@@ -691,6 +697,52 @@ Split cards come back with both halves in the name — `Sea Gate Restoration // 
 — and some Arena-only reprints carry set codes such as `EA1` that exist nowhere in paper. Both
 render fine; whether they *re-import* into Arena cleanly is untested.
 
+### 17Lands' card list
+
+[17Lands](https://www.17lands.com/public_datasets) publishes a card list of its own among the
+helper files of its public data sets, described there only as a map "from the internal MTGA id
+used in replay data to more useful data". No description of its columns was found, so this one is
+unofficial: it says what the file held, and any of it can change without notice.
+
+`GET https://data.17landscapes.com/analysis_data/cards/cards.csv` answers with a plain CSV, not
+compressed, as `text/csv`. *Measured on 2026-12-23*, on the file last modified on 2026-11-26:
+1.8 MB, 27,423 cards after a header line, UTF-8 without a byte order mark, lines ending in CRLF.
+
+| Column | Holds | Observed |
+| --- | --- | --- |
+| `id` | Arena's card id, Scryfall's `arena_id` | An integer, never empty and never repeated. The file is not sorted by it. |
+| `expansion` | Set code, in upper case | Never empty. Tokens carry a `T` before the set's code (`TMID`), nearly always. |
+| `name` | English name | Never empty. In quotes when it holds a comma or a quote, and an inner quote is doubled. |
+| `rarity` | Rarity, in lower case | `common`, `uncommon`, `rare`, `mythic`, `basic` or `token`. |
+| `color_identity` | Colours as letters | In alphabetical order, not Magic's: `UW`, `BGRUW`. Empty when colourless. |
+| `mana_value` | Mana value | Always an integer, 0 to 15. On a split card, both halves added up. |
+| `types` | Type line | With a hyphen: `Creature - Human Cleric`. Empty on 26 cards, such as The Ring. |
+| `is_booster` | Not explained | `True` or `False`. |
+
+There is **no collector number**. No field spans two lines, so the file can be read line by line,
+but 3,551 names hold a comma, so a line cannot be split on commas alone.
+
+*Compared with the index built from Scryfall on 2026-12-20*, which has 20,572 ids: 20,517 are in
+both, 6,906 only in 17Lands' list (1,317 of them tokens) and 55 only in Scryfall's. Where both
+have the id, they do not always agree:
+
+- **A double-faced card or one with an adventure has only its first name.** `Search for Azcanta`
+  here is `Search for Azcanta // Azcanta, the Sunken Ruin` on Scryfall, and so with 710 cards.
+  The second name has a row and an id of its own: `Azcanta, the Sunken Ruin` is 66111. Split
+  cards do carry both halves (`Life // Death`).
+- **Rebalanced cards start with `A-`**, 359 in all. For 23 of them Scryfall gives the same id to
+  the name without it (`A-Unholy Heat`, `Unholy Heat`).
+- **Set codes differ on 867 cards.** Alchemy sets go by year (`Y25`, Scryfall's `ydsk` and
+  `yblb`), and many reprints carry the original set (`MH2`, Scryfall's `j21`).
+- **Three ids name different cards**: 68802 (Goblin Grenade here, Dismember on Scryfall), 69118
+  (Ogre Painbringer, Winds of Abandon) and 75567 (Infuriate, Mind Twist). Arena's own
+  database, looked at on 2026-12-23, agrees with 17Lands on the three.
+- **A few names are not card names**: `[Land]`, `[Face-Down Card]`, `[Day]` and `[Night]`, all
+  listed as tokens of `ANA`. Their ids are not in Arena's own database. One name is
+  damaged: `Bespoke Bō` reads `Bespoke B?`.
+
+A sample is the fixture `17lands-cards-sample.csv`.
+
 ### Terms of use
 
 **Wizards of the Coast's Fan Content Policy** (read on 2026-12-04; the page says it was last
@@ -737,6 +789,13 @@ the primary purpose of creating additional Magic software". The rules, from
   with an `arena_id` matter here.
 - The image rules (no cropping, no watermarks, the artist kept) do not apply: the tool shows no
   images.
+
+**17Lands' terms** (read on 2026-12-23). Its public data sets are under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless otherwise noted: they can be
+used and shared, giving credit, linking the licence and saying what was changed. Its
+[usage guidelines](https://www.17lands.com/usage_guidelines) discourage automated scraping of the
+site's API without explicit permission and point to the public data sets instead, so the card
+list is the only thing to take from 17Lands.
 
 ### Arena's own card database
 

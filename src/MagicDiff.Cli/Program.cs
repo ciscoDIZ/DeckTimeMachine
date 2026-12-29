@@ -1,8 +1,12 @@
 ﻿using System.CommandLine;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
 using MagicDiff.Cards;
 using MagicDiff.Cards.Scryfall;
 using MagicDiff.Cards.SeventeenLands;
 using MagicDiff.Diffing;
+using MagicDiff.Exporting;
 using MagicDiff.Importing;
 using MagicDiff.Logs;
 using MagicDiff.Snapshots;
@@ -37,7 +41,7 @@ list.Options.Add(repoOption);
 list.SetAction((result) => List(query: result.GetValue(deckArgument), path: result.GetValue(repoOption)));
 
 var diff = new Command("diff", "Show what changed between two versions of a deck");
-var diffDeckArgument = new Argument<string>("deck")
+var queryArgument = new Argument<string>("deck")
 {
     Description = "Part of the deck's name, or the start of its id"
 };
@@ -51,22 +55,37 @@ var toArgument = new Argument<int?>("to")
     Description = "The version to compare it with. By default, the last one",
     Arity = ArgumentArity.ZeroOrOne
 };
-diff.Arguments.Add(diffDeckArgument);
+diff.Arguments.Add(queryArgument);
 diff.Arguments.Add(fromArgument);
 diff.Arguments.Add(toArgument);
 diff.Options.Add(repoOption);
 diff.SetAction((result, ct) => Diff(
-    query: result.GetValue(diffDeckArgument)!,
+    query: result.GetValue(queryArgument)!,
     from: result.GetValue(fromArgument),
     to: result.GetValue(toArgument),
     path: result.GetValue(repoOption),
     ct: ct)
 );
-
+var export = new Command("export", "Copy a version of a deck to the clipboard, to import it in Arena");
+var versionArgument = new Argument<int?>("version")
+{
+    Description = "The version to export. By default, the last one",
+    Arity = ArgumentArity.ZeroOrOne
+};
+var printOption = new Option<bool>("--print")
+{
+    Description = "Print the deck instead of copying it to the clipboard"
+};
+export.Arguments.Add(queryArgument);
+export.Arguments.Add(versionArgument);
+export.Options.Add(printOption);
+export.Options.Add(repoOption);
+export.SetAction((result, ct) => Export(query: result.GetValue(queryArgument), version: result.GetValue(versionArgument), print: result.GetValue(printOption), path: result.GetValue(repoOption), ct));
 var root = new RootCommand("Deck Time Machine");
 root.Subcommands.Add(import);
 root.Subcommands.Add(list);
 root.Subcommands.Add(diff);
+root.Subcommands.Add(export);
 return await root.Parse(args).InvokeAsync();
 
 
@@ -277,4 +296,107 @@ DeckSummary? FindDeck(DeckHistory history, string query)
 
     Console.Error.WriteLine($"No deck matches \"{query}\".");
     return null;
+}
+
+async Task<int> Export(string? query, int? version, bool print, string? path, CancellationToken ct)
+{
+    if (query == null)
+    {
+        return 1;
+    }
+    var history = new DeckHistory(path ?? Path.Combine(
+        appData,
+        "decks"));
+    var deck = FindDeck(history, query);
+    if (deck == null)
+    {
+        return 1;
+    }
+
+    var deckVersion = version ?? deck.Versions;
+    var currentDeck = history.DeckAt(deck.DeckId, deckVersion);
+    if (currentDeck == null)
+    {
+        Console.Error.WriteLine($"\"{deck.Name}\" has no version {deckVersion}");
+        return 1;
+    }
+
+    var number = deckVersion;
+    var currentVersion = history.Versions(currentDeck.DeckId).FirstOrDefault(v => v.Number == number);
+    if (currentVersion == null)
+    {
+        return 1;
+    }
+
+    var deckIds = currentDeck
+        .Commander
+        .Concat(currentDeck.Companion)
+        .Concat(currentDeck.MainDeck)
+        .Concat(currentDeck.Sideboard)
+        .Select(card => card.CardId);
+    var cards = await lookup.ResolveAsync(deckIds, ct);
+    string result;
+    try
+    {
+        result = ArenaExport.Render(currentDeck, $"[{currentDeck.DeckId.ToString()[.. 7]}.{currentVersion.Sha}]", cards);
+    }
+    catch (UnknownCardsException e)
+    {
+        Console.Error.WriteLine($"\"{currentDeck.Name}\" cannot be exported. Unknown cards:");
+        foreach (var cardId in e.CardIds)
+        {
+            Console.Error.WriteLine($"[arena:{cardId}]");
+        }
+
+        return 1;
+    }
+
+    if (print)
+    {
+        Console.WriteLine(result);
+        return 0;
+    }
+
+    if (!await CopyToClipboard(result))
+    {
+        Console.Error.WriteLine("Could not copy to the clipboard. Use --print to write the deck instead.");
+        return 1;
+    }
+
+    Console.Error.WriteLine($"Copied {currentDeck.Name} (version {deckVersion} of {deck.Versions}) to the clipboard.");
+    return 0;
+
+    async Task<bool> CopyToClipboard(string text)
+    {
+        var (command, arguments) = ClipboardCommand();
+        // clip.exe only recognises Unicode as UTF-16 with its byte order mark.
+        byte[] bytes = OperatingSystem.IsWindows()
+            ? [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(text)]
+            : Encoding.UTF8.GetBytes(text);
+        try
+        {
+            // Only stdin is redirected: wl-copy leaves a process behind that would keep the others open.
+            using var process = Process.Start(new ProcessStartInfo(command, arguments)
+            {
+                RedirectStandardInput = true
+            })!;
+            await process.StandardInput.BaseStream.WriteAsync(bytes, ct);
+            process.StandardInput.Close();
+            await process.WaitForExitAsync(ct);
+            return process.ExitCode == 0;
+        }
+        catch (Exception e) when (e is Win32Exception or IOException)
+        {
+            return false;
+        }
+    }
+
+    (string Command, string[] Arguments) ClipboardCommand()
+    {
+        if (OperatingSystem.IsWindows()) return ("clip.exe", []);
+        if (OperatingSystem.IsMacOS()) return ("pbcopy", []);
+        return string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"))
+            ? ("xclip", ["-selection", "clipboard"])
+            : ("wl-copy", []);
+    }
 }

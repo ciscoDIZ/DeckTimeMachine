@@ -4,10 +4,9 @@
 
 Version control for your MTG Arena decks, while you are still building them.
 
-> **Status: alpha, run from source.** Importing your decks from Arena's log, listing their
-> versions and showing what changed between two of them work today, from the command line. Copying
-> an old version to the clipboard and watching the log are next: see
-> [docs/roadmap.md](docs/roadmap.md).
+> **Status: alpha.** Importing your decks from Arena's log, listing their versions, showing what
+> changed between two of them and copying an old one to the clipboard work today, from the command
+> line. Watching the log is next: see [docs/roadmap.md](docs/roadmap.md).
 > Developed and tested on Linux; Windows and macOS are supported in the code but not yet tried.
 
 ## The problem
@@ -70,7 +69,8 @@ always about a couple of specific cards, not about restoring a whole 75.
 **Revert to the clipboard.** For a wholesale rollback, Deck Time Machine puts the old list on
 your clipboard in Arena's import format and you press Import in the client. It is one button —
 but Arena's import creates a *new* deck rather than overwriting the current one, so this forks
-your history: the imported deck starts its own timeline, under the name that version had.
+your history: the imported deck starts its own timeline, under the name that version had and a mark
+that says where it came from, `[de9da4a.0a8424e]`: the deck and the version.
 
 **The art may change on the way.** When Arena imports a deck it can swap a card for another
 printing of the same card, whatever the list asks for. The deck plays the same, but your history
@@ -106,25 +106,32 @@ played — not only the cards you changed. See [docs/roadmap.md](docs/roadmap.md
 - MTG Arena, with **Detailed Logs (Plugin Support)** enabled
   (Options -> Account -> Detailed Logs). It is off by default, and without it the log does
   not contain full decklists.
-- .NET 10 runtime, on Linux, Windows or macOS.
+- Linux or Windows on x64, or macOS on Apple silicon.
+- On Linux, `wl-copy` (Wayland) or `xclip` (X11) to copy a deck to the clipboard. Without them,
+  `dtm export --print` writes it to the terminal.
 
-No git installation is required — versioning is done in-process through libgit2.
+Neither .NET nor git has to be installed: the download carries its own runtime, and versioning is
+done in-process through libgit2.
 
 ## Usage
 
-There are no packaged builds yet, so run it from the source, with the .NET 10 SDK. Import what
-the log holds, then look at your decks:
+Download the archive for your system from the
+[releases page](https://github.com/ciscoDIZ/DeckTimeMachine/releases) and extract it. Inside is a
+single program, `dtm`, to run from a terminal. It is not signed, so Windows or macOS may warn you
+the first time.
+
+Import what the log holds, then look at your decks:
 
 ```
-dotnet run --project src/MagicDiff.Cli -- import
-dotnet run --project src/MagicDiff.Cli -- list
+dtm import
+dtm list
 ```
 
 `import` says which decks it saved and what changed in each. Give `list` part of a deck's name, or
 the start of its id, to see that deck's versions:
 
 ```
-$ dotnet run --project src/MagicDiff.Cli -- list raph
+$ dtm list raph
 Raph & Mike Reanimator · Timeless
   2 2026-12-17 09:38 6428d15 +1 Mana Drain, -1 Show and Tell
   1 2026-12-17 09:33 0a8424e Created Raph & Mike Reanimator (60 + 15)
@@ -134,12 +141,30 @@ Raph & Mike Reanimator · Timeless
 matters: from 2 to 1, it tells you what to change in Arena to go back.
 
 ```
-$ dotnet run --project src/MagicDiff.Cli -- diff raph 2 1
+$ dtm diff raph 2 1
 Raph & Mike Reanimator · 2 → 1
 Deck
 +1 Show and Tell
 -1 Mana Drain
 ```
+
+`export` copies a version to the clipboard, the last one unless you give its number. Then press
+Import in Arena. With `--print` it writes the deck to the terminal instead:
+
+```
+$ dtm export raph 1
+Copied Raph & Mike Reanimator (version 1 of 2) to the clipboard.
+```
+
+### From the source
+
+With the .NET 10 SDK, `dotnet run --project src/MagicDiff.Cli --` takes the place of `dtm`:
+
+```
+dotnet run --project src/MagicDiff.Cli -- import
+```
+
+`scripts/package.sh <version>` builds the archives of a release into `dist/`.
 
 ### Known limitations
 

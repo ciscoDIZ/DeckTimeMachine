@@ -9,7 +9,8 @@ commit the saves its history does not have yet, each dated when it was made in A
 says what changed, with card names from Scryfall's index: `+2 Thoughtseize, -1 Reanimate`.
 Nothing watches the log yet, and there is no configuration to hold a manual path. `dtm import`
 does all of that from the command line, and reports which decks it committed and what changed.
-`dtm list` shows the decks and their versions, and `dtm diff` what changed between two of them.
+`dtm list` shows the decks and their versions, `dtm diff` what changed between two of them, and
+`dtm export` copies one to the clipboard for Arena to import.
 A Brawl deck's commander and a deck's companion are recorded too, each in a section of its own.
 
 ## Step 0 — capture real logs (done)
@@ -49,17 +50,37 @@ The minimum that is actually a product. Without the diff there is no product at 
       changes by hand keeps the same deck and one continuous history
 - [x] Keep a Brawl deck's commander and a deck's companion in the snapshot, written only when
       there is one, so the files of every other deck stay as they are
-- [ ] Copy an old version to the clipboard in Arena's import format — the blunt rollback, for
+- [x] Copy an old version to the clipboard in Arena's import format — the blunt rollback, for
       when a deck has drifted too far to patch by hand
-- [ ] Link a reimported deck to the one it came from, by a mark the export leaves in its name
-      (see [architecture.md](architecture.md#continuing-a-deck-after-a-revert))
+- [x] Mark the name of an exported deck with the deck and the version it came from
+- [x] Name the cards Scryfall has no Arena id for, from 17Lands' card list
 - [x] CLI `import`: find the log, read the session before and this one, commit what is new
 - [x] CLI `list`: the decks, or the versions of one, found by name or id
 - [x] CLI `diff`: what changed between two versions, or how to go back
-- [ ] CLI covering all of the above
+- [x] CLI `export`: a version to the clipboard, or to the terminal with `--print`
+- [x] Package self-contained executables for Linux, Windows and macOS
+- [ ] Try it on Windows and macOS
 
 Explicitly **not** in v1: mana curve sorting, any GUI, any card metadata beyond what a decklist
 line needs (name, set, collector number), match results.
+
+## v1.1 — a better way back
+
+v1 is closed to new ideas since 2026-12-22: they come here, unless v1 would be wrong without them.
+
+- [ ] Link a reimported deck to the one it came from, by the mark the export leaves in its name
+      (see [architecture.md](architecture.md#continuing-a-deck-after-a-revert))
+- [ ] List the decks whose name has a mark that is not linked to anything
+- [ ] Find out how Arena chooses the format of an imported deck: the text cannot say it, and a
+      linked deck would show a change of format nobody made (see
+      [player-log.md](player-log.md#importing-a-deck))
+- [ ] Remind the player of the deck's format when exporting it
+- [ ] Check a deck against its format and its companion before exporting it (see
+      [architecture.md](architecture.md#checking-a-deck-before-exporting-it))
+- [ ] Refuse to export an empty deck, which today comes out as a name and nothing else
+- [ ] Put the lands together at the end of an export; needs each card's type in the index
+- [ ] Take a version by its commit's short id, not only by its number, in `diff` and `export`. An
+      id made only of digits reads as a number today
 
 ## v2 — did the change actually work?
 

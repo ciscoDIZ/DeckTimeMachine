@@ -453,7 +453,7 @@ import format:
 
 ```
 About
-Name Jeskai Stella-Copy
+Name Jeskai Stella-Copy [b8baeb7.8bcadbe]
 
 Deck
 4 Languish (JMP) 246
@@ -470,6 +470,11 @@ Sideboard
   worth another try, means going back to the old plan, under its old name. Arena's import
   creates a new deck, and that is what this case wants: the old version comes back as a deck of
   its own, with a history of its own from there on.
+- **After the name goes a mark** with the deck and the version it came from (see "Continuing a deck
+  after a revert"). Together they take 64 characters at most, a length Arena was seen to keep. A
+  longer name is cut and ends in `…`; the mark never is.
+- **Cards are sorted by name** in each section. The snapshot sorts by id, which tells a reader
+  nothing.
 - **A deck with an unknown card is not exported.** Every line is written in Arena's format, which
   needs the card's name: Arena reads an id in its place as the name of a card, and the import fails
   (see [player-log.md](player-log.md#importing-a-deck)). A text nobody can import is of no use, so
@@ -489,7 +494,7 @@ Sideboard
   even with one that does not exist (see [player-log.md](player-log.md#importing-a-deck)).
 
 The two examples are the same deck. Apart from `72308`, which Scryfall resolves to Languish,
-the pairings of ids to cards in them are illustrative.
+the pairings of ids to cards in them are illustrative, and so is the mark.
 
 Arena's import accepts the `About` section and keeps the name (see
 [player-log.md](player-log.md#importing-a-deck)).
@@ -544,7 +549,8 @@ An import creates a deck with a new `DeckId`, and nothing Arena adds ties it to 
 going back to an old plan that is what is wanted; for undoing a change it cuts one history in
 two. Guessing the origin from names or similarity fails on real decks. So **the export says it, in
 the only field that survives the trip: the name**. Decided on 2026-12-20, when Arena was seen to
-keep it whole:
+keep it whole. The export writes the mark already; reading it back, as described from here on, is
+not built yet, and until then a marked deck is saved like any other, mark included:
 
 ```
 Name Raph & Mike Reanimator [de9da4a.0a8424e]
@@ -720,9 +726,8 @@ That keeps the CLI thin enough to go without tests of its own: what it could get
 the core. It is checked by running it against a real log.
 
 Arguments are read with **System.CommandLine**, Microsoft's parser. Two options could be read by
-hand, but the CLI will grow to at least four commands (`import`, `list`, `diff`, `export`), and
-the library brings `--help`, validation and error messages that would otherwise be written and
-kept up by hand.
+hand, but the CLI has four commands (`import`, `list`, `diff`, `export`), and the library brings
+`--help`, validation and error messages that would otherwise be written and kept up by hand.
 
 The first command is `import`:
 
@@ -837,6 +842,35 @@ the latest change of a deck with one version. Comparing a version with itself is
 `DeckHistory.DeckAt` reads a deck as it was in a version, by the number `list` shows. `diff` never
 writes to the history, but a card the index does not know can make it download the index again,
 under the same limit as an import.
+
+The fourth is `export`, which finds its deck in the same way:
+
+```
+dtm export <deck> [<version>] [--print] [--repo <path>]
+```
+
+| Case | Says | Exit code |
+| --- | --- | --- |
+| copied | the deck, and which version of how many | 0 |
+| `--print` | nothing but the deck, on stdout | 0 |
+| no such version | that the deck does not have it | 1 |
+| cards the index does not know | the id of each one | 1 |
+| the clipboard cannot be used | to try `--print` | 1 |
+
+**Only the deck goes to stdout, and only with `--print`.** Every message goes to stderr, so the deck
+can be sent to a file or to another program as it is.
+
+**The clipboard is the system's own command**: `clip.exe` on Windows, `pbcopy` on macOS, and on
+Linux `wl-copy` under Wayland or `xclip` elsewhere. .NET has no clipboard outside its desktop
+frameworks, and one of those is a lot to carry for one call. `clip.exe` gets UTF-16 with its byte
+order mark, the only way it recognises Unicode.
+
+### Releases are self-contained executables
+
+`scripts/package.sh <version>` publishes the CLI for `linux-x64`, `win-x64` and `osx-arm64`, all from
+one machine, and leaves an archive of each in `dist/`. Each carries the .NET runtime and libgit2 in
+one file. That makes for a download of about 30 MB, in exchange for asking a player to install
+nothing.
 
 ### Testing: xUnit, and nothing else
 

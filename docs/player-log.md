@@ -399,9 +399,11 @@ response. Editing the cards does move it. Whether changing only the format does 
 - `About` and `Name` are accepted, and the name is kept. The list without them (a partial copy,
   it seems) was named `Imported Deck`.
 - **The name comes back whole**, brackets and dot included: on 2026-12-20,
-  `Raph & Mike Reanimator [de9da4a.0a8424e]`, 41 characters. The longest it accepts is unknown.
+  `Raph & Mike Reanimator [de9da4a.0a8424e]`, 41 characters. A name of 64 was kept
+  too, although the client's box for renaming a deck allows 24. The longest it accepts is unknown.
 - `Format` is chosen by Arena: the list gave none, and one import came out `Timeless` and the
-  other `Historic`. How it chooses is unknown.
+  other `Historic`. How it chooses is unknown: a list with four Reanimate, banned in Historic, came
+  out `Historic`.
 - **The printing is not always kept.** Of 21 lines, 20 came back with the id asked for.
   `4 Reanimate (MAR) 20` came back as three printings: 2 of `90716` (OTP), 1 of `104871` (MAR)
   and 1 of `98032` (OMB).

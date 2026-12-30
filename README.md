@@ -7,7 +7,7 @@ Version control for your MTG Arena decks, while you are still building them.
 > **Status: alpha.** Importing your decks from Arena's log, listing their versions, showing what
 > changed between two of them and copying an old one to the clipboard work today, from the command
 > line. Watching the log is next: see [docs/roadmap.md](docs/roadmap.md).
-> Developed and tested on Linux; Windows and macOS are supported in the code but not yet tried.
+> Developed on Linux and tried on Windows 11; macOS is supported in the code but not yet tried.
 
 ## The problem
 
@@ -170,6 +170,9 @@ dotnet run --project src/MagicDiff.Cli -- import
 
 - **Alternate card art is not recorded.** Arena keeps it with the deck, but no plain-text
   decklist can carry it, so going back to a version brings back its cards, not their art.
+- **PowerShell garbles accents when the output goes to a file**, as in
+  `dtm export raph --print > deck.txt`: names like *Lórien Revealed* come out broken. Run it from
+  `cmd` instead. The clipboard is not affected.
 
 ## Documentation
 

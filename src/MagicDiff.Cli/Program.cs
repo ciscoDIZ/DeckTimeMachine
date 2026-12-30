@@ -11,6 +11,9 @@ using MagicDiff.Importing;
 using MagicDiff.Logs;
 using MagicDiff.Snapshots;
 
+// The Windows console defaults to a legacy code page, which has no → or ….
+if (OperatingSystem.IsWindows()) Console.OutputEncoding = Encoding.UTF8;
+
 var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
     "DeckTimeMachine");
 var lookup = new CardLookup(Path.Combine(appData, "card-index.json"), async token =>
